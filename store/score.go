@@ -586,8 +586,13 @@ func (d *DesignEntity) calculateSpeed(engineID, engineCount, thrusters, halfThru
 	}
 
 	// Determine base warp
-	// The original code lists the warp-10 engines as slot items 7, 8, 9, 14, 15,
-	// which are the IDs 8, 9, 10, 15, 16.
+	// Hardcoded warp-10 engines: IDs 8, 9, 10, 15, 16
+	// (the original code counts from 0: 7, 8, 9, 14, 15)
+	// - 8: Interspace-10
+	// - 9: Enigma Pulsar
+	// - 10: Trans-Star 10
+	// - 15: Trans-Galactic Mizer Scoop
+	// - 16: Galaxy Scoop
 	var baseWarp int
 	switch engineID {
 	case data.EngineInterspace10,
