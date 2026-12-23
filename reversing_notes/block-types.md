@@ -206,6 +206,12 @@ It is used for serial piracy detection (fCheater flag).
 **Important:** Some documentation incorrectly shows bytes 0-1 as "Unknown" with lSerial at
 offset 2-5. Analysis of `FValidSerialLong` confirms bytes 0-3 are the serial number.
 
+**CORRECTION for X files:** bytes 0-1 hold the total size in bytes of the order blocks
+that follow, 2-byte block headers included and footer excluded (76 of 78 sample files).
+If this value is wrong, the host silently ignores every order in the file. Checked by
+generating turns with Stars! 2.6 JRC4. The layout of the remaining bytes in X files is
+therefore probably shifted by 2 compared to the table above (not verified).
+
 ### Serial Validation
 
 The serial number is validated by `FValidSerialLong(lSerial)`:
