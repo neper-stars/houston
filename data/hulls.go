@@ -152,7 +152,14 @@ const (
 	// Common slot combinations
 	SlotWeapon          = SlotBeamWeapon | SlotTorpedo                  // 0x0030
 	SlotShieldArmor     = SlotShield | SlotArmor                        // 0x000C
+	SlotElecMech        = SlotElectrical | SlotMechanical               // 0x1800
 	SlotScannerElecMech = SlotScanner | SlotElectrical | SlotMechanical // 0x1802
+	SlotShieldElecMech  = SlotShield | SlotElectrical | SlotMechanical  // 0x1804
+	SlotMineElecMech    = SlotMineLayer | SlotElecMech                  // 0x1900
+	SlotOrbitalElec     = SlotOrbital | SlotElectrical                  // 0x0A00
+
+	// SlotArmorScannerElecMech is only used by the mining hulls (0x180A)
+	SlotArmorScannerElecMech = SlotArmor | SlotScannerElecMech
 
 	// GeneralPurpose accepts most item types (0x193E)
 	SlotGeneralPurpose = SlotScanner | SlotShield | SlotArmor | SlotBeamWeapon |
@@ -177,20 +184,61 @@ type Hull struct {
 	Slots         []HullSlot
 }
 
+// hullConstruction is the construction level needed by each hull. Hulls missing
+// here need none. No hull needs another field.
+var hullConstruction = map[int]int{
+	HullMediumFreighter: 3,
+	HullLargeFreighter:  8,
+	HullSuperFreighter:  13,
+	HullFrigate:         6,
+	HullDestroyer:       3,
+	HullCruiser:         9,
+	HullBattleCruiser:   10,
+	HullBattleship:      13,
+	HullDreadnought:     16,
+	HullPrivateer:       4,
+	HullRogue:           8,
+	HullGalleon:         11,
+	HullMiniBomber:      1,
+	HullB17Bomber:       6,
+	HullStealthBomber:   8,
+	HullB52Bomber:       15,
+	HullMiniMiner:       2,
+	HullMiner:           6,
+	HullMaxiMiner:       11,
+	HullUltraMiner:      14,
+	HullFuelTransport:   4,
+	HullSuperFuelXport:  7,
+	HullSuperMineLayer:  15,
+	HullNubian:          26,
+	HullMiniMorph:       8,
+	HullMetaMorph:       10,
+	HullSpaceDock:       4,
+	HullUltraStation:    12,
+	HullDeathStar:       17,
+}
+
+// Tech returns the tech levels needed to build this hull.
+func (h *Hull) Tech() TechRequirements {
+	return TechRequirements{Construction: hullConstruction[h.ID]}
+}
+
 // Accepts returns true if this slot accepts the given item category
 func (s HullSlot) Accepts(itemCategory uint16) bool {
 	return (s.Category & itemCategory) != 0
 }
 
-// Hulls contains all hull definitions indexed by hull ID
+// Hulls contains all hull definitions indexed by hull ID.
+// The values and the order of the slots are those of the table in stars.exe: the
+// slots of a design in the files follow the same order.
 var Hulls = map[int]*Hull{
 	HullSmallFreighter: {
 		ID: HullSmallFreighter, Name: "Small Freighter",
-		Mass: 25, Armor: 20, FuelCapacity: 130, CargoCapacity: 70,
+		Mass: 25, Armor: 25, FuelCapacity: 130, CargoCapacity: 70,
 		Slots: []HullSlot{
 			{SlotEngine, 1},
-			{SlotShieldArmor, 1},
 			{SlotScannerElecMech, 1},
+			{SlotShieldArmor, 1},
 		},
 	},
 	HullMediumFreighter: {
@@ -198,8 +246,8 @@ var Hulls = map[int]*Hull{
 		Mass: 60, Armor: 50, FuelCapacity: 450, CargoCapacity: 210,
 		Slots: []HullSlot{
 			{SlotEngine, 1},
-			{SlotShieldArmor, 1},
 			{SlotScannerElecMech, 1},
+			{SlotShieldArmor, 1},
 		},
 	},
 	HullLargeFreighter: {
@@ -207,8 +255,8 @@ var Hulls = map[int]*Hull{
 		Mass: 125, Armor: 150, FuelCapacity: 2600, CargoCapacity: 1200,
 		Slots: []HullSlot{
 			{SlotEngine, 2},
+			{SlotScannerElecMech, 2},
 			{SlotShieldArmor, 2},
-			{SlotGeneralPurpose, 2},
 		},
 	},
 	HullSuperFreighter: {
@@ -216,6 +264,7 @@ var Hulls = map[int]*Hull{
 		Mass: 175, Armor: 400, FuelCapacity: 8000, CargoCapacity: 3000,
 		Slots: []HullSlot{
 			{SlotEngine, 3},
+			{SlotScannerElecMech, 3},
 			{SlotShieldArmor, 5},
 			{SlotElectrical, 2},
 		},
@@ -257,8 +306,8 @@ var Hulls = map[int]*Hull{
 		Mass: 90, Armor: 700, FuelCapacity: 600, CargoCapacity: 0,
 		Slots: []HullSlot{
 			{SlotEngine, 2},
-			{SlotShieldArmor, 1},
-			{SlotShieldArmor, 1},
+			{SlotShieldElecMech, 1},
+			{SlotShieldElecMech, 1},
 			{SlotWeapon, 2},
 			{SlotWeapon, 2},
 			{SlotGeneralPurpose, 2},
@@ -270,8 +319,8 @@ var Hulls = map[int]*Hull{
 		Mass: 120, Armor: 1000, FuelCapacity: 1400, CargoCapacity: 0,
 		Slots: []HullSlot{
 			{SlotEngine, 2},
-			{SlotShieldArmor, 2},
-			{SlotShieldArmor, 2},
+			{SlotShieldElecMech, 2},
+			{SlotShieldElecMech, 2},
 			{SlotWeapon, 3},
 			{SlotWeapon, 3},
 			{SlotGeneralPurpose, 3},
@@ -283,7 +332,7 @@ var Hulls = map[int]*Hull{
 		Mass: 222, Armor: 2000, FuelCapacity: 2800, CargoCapacity: 0,
 		Slots: []HullSlot{
 			{SlotEngine, 4},
-			{SlotShieldArmor, 1},
+			{SlotScannerElecMech, 1},
 			{SlotShield, 8},
 			{SlotWeapon, 6},
 			{SlotWeapon, 6},
@@ -320,7 +369,7 @@ var Hulls = map[int]*Hull{
 		Slots: []HullSlot{
 			{SlotEngine, 1},
 			{SlotShieldArmor, 2},
-			{SlotShieldArmor, 1},
+			{SlotScannerElecMech, 1},
 			{SlotGeneralPurpose, 1},
 			{SlotGeneralPurpose, 1},
 		},
@@ -331,11 +380,11 @@ var Hulls = map[int]*Hull{
 		Slots: []HullSlot{
 			{SlotEngine, 2},
 			{SlotShieldArmor, 3},
-			{SlotScanner | SlotElectrical, 2},
+			{SlotMineElecMech, 2},
 			{SlotScanner, 1},
 			{SlotGeneralPurpose, 2},
 			{SlotGeneralPurpose, 2},
-			{SlotScanner | SlotElectrical, 2},
+			{SlotMineElecMech, 2},
 			{SlotElectrical, 1},
 			{SlotElectrical, 1},
 		},
@@ -349,8 +398,8 @@ var Hulls = map[int]*Hull{
 			{SlotShieldArmor, 2},
 			{SlotGeneralPurpose, 3},
 			{SlotGeneralPurpose, 3},
-			{SlotScanner | SlotElectrical, 2},
-			{SlotScanner, 2},
+			{SlotMineElecMech, 2},
+			{SlotElecMech, 2},
 			{SlotScanner, 2},
 		},
 	},
@@ -385,7 +434,7 @@ var Hulls = map[int]*Hull{
 			{SlotEngine, 2},
 			{SlotBomb, 4},
 			{SlotBomb, 4},
-			{SlotShieldArmor, 1},
+			{SlotScannerElecMech, 1},
 		},
 	},
 	HullStealthBomber: {
@@ -395,7 +444,7 @@ var Hulls = map[int]*Hull{
 			{SlotEngine, 2},
 			{SlotBomb, 4},
 			{SlotBomb, 4},
-			{SlotShieldArmor, 1},
+			{SlotScannerElecMech, 1},
 			{SlotElectrical, 3},
 		},
 	},
@@ -408,7 +457,7 @@ var Hulls = map[int]*Hull{
 			{SlotBomb, 4},
 			{SlotBomb, 4},
 			{SlotBomb, 4},
-			{SlotShieldArmor, 2},
+			{SlotScannerElecMech, 2},
 			{SlotShield, 2},
 		},
 	},
@@ -425,7 +474,7 @@ var Hulls = map[int]*Hull{
 		Mass: 80, Armor: 130, FuelCapacity: 210, CargoCapacity: 0,
 		Slots: []HullSlot{
 			{SlotEngine, 1},
-			{SlotShieldArmor, 1},
+			{SlotScannerElecMech, 1},
 			{SlotMining, 1},
 			{SlotMining, 1},
 		},
@@ -435,7 +484,7 @@ var Hulls = map[int]*Hull{
 		Mass: 110, Armor: 475, FuelCapacity: 500, CargoCapacity: 0,
 		Slots: []HullSlot{
 			{SlotEngine, 2},
-			{SlotShieldArmor | SlotScanner, 2},
+			{SlotArmorScannerElecMech, 2},
 			{SlotMining, 2},
 			{SlotMining, 1},
 			{SlotMining, 2},
@@ -447,7 +496,7 @@ var Hulls = map[int]*Hull{
 		Mass: 110, Armor: 1400, FuelCapacity: 850, CargoCapacity: 0,
 		Slots: []HullSlot{
 			{SlotEngine, 3},
-			{SlotShieldArmor | SlotScanner, 2},
+			{SlotArmorScannerElecMech, 2},
 			{SlotMining, 4},
 			{SlotMining, 1},
 			{SlotMining, 4},
@@ -459,7 +508,7 @@ var Hulls = map[int]*Hull{
 		Mass: 100, Armor: 1500, FuelCapacity: 1300, CargoCapacity: 0,
 		Slots: []HullSlot{
 			{SlotEngine, 2},
-			{SlotShieldArmor | SlotScanner, 3},
+			{SlotArmorScannerElecMech, 3},
 			{SlotMining, 4},
 			{SlotMining, 2},
 			{SlotMining, 4},
@@ -490,7 +539,7 @@ var Hulls = map[int]*Hull{
 			{SlotEngine, 1},
 			{SlotMineLayer, 2},
 			{SlotMineLayer, 2},
-			{SlotShieldArmor, 1},
+			{SlotScannerElecMech, 1},
 		},
 	},
 	HullSuperMineLayer: {
@@ -501,8 +550,8 @@ var Hulls = map[int]*Hull{
 			{SlotMineLayer, 8},
 			{SlotMineLayer, 8},
 			{SlotShieldArmor, 3},
-			{SlotShieldArmor, 3},
-			{SlotScanner | SlotElectrical, 3},
+			{SlotScannerElecMech, 3},
+			{SlotMineElecMech, 3},
 		},
 	},
 	HullNubian: {
@@ -557,7 +606,7 @@ var Hulls = map[int]*Hull{
 		Mass: 0, Armor: 100, FuelCapacity: 0, CargoCapacity: 0,
 		IsStarbase: true,
 		Slots: []HullSlot{
-			{SlotOrbital, 1},
+			{SlotOrbitalElec, 1},
 			{SlotWeapon, 12},
 			{SlotShieldArmor, 12},
 			{SlotWeapon, 12},
@@ -569,7 +618,7 @@ var Hulls = map[int]*Hull{
 		Mass: 0, Armor: 250, FuelCapacity: 0, CargoCapacity: 200,
 		IsStarbase: true,
 		Slots: []HullSlot{
-			{SlotOrbital, 1},
+			{SlotOrbitalElec, 1},
 			{SlotWeapon, 16},
 			{SlotShieldArmor, 24},
 			{SlotWeapon, 16},
@@ -584,7 +633,7 @@ var Hulls = map[int]*Hull{
 		Mass: 0, Armor: 500, FuelCapacity: 0, CargoCapacity: 65535,
 		IsStarbase: true,
 		Slots: []HullSlot{
-			{SlotOrbital, 1},
+			{SlotOrbitalElec, 1},
 			{SlotWeapon, 16},
 			{SlotShield, 16},
 			{SlotWeapon, 16},
@@ -594,7 +643,7 @@ var Hulls = map[int]*Hull{
 			{SlotWeapon, 16},
 			{SlotElectrical, 3},
 			{SlotWeapon, 16},
-			{SlotOrbital, 1},
+			{SlotOrbitalElec, 1},
 			{SlotShieldArmor, 16},
 		},
 	},
@@ -603,7 +652,7 @@ var Hulls = map[int]*Hull{
 		Mass: 0, Armor: 1000, FuelCapacity: 0, CargoCapacity: 65535,
 		IsStarbase: true,
 		Slots: []HullSlot{
-			{SlotOrbital, 1},
+			{SlotOrbitalElec, 1},
 			{SlotWeapon, 16},
 			{SlotElectrical, 3},
 			{SlotWeapon, 16},
@@ -613,7 +662,7 @@ var Hulls = map[int]*Hull{
 			{SlotWeapon, 16},
 			{SlotElectrical, 3},
 			{SlotWeapon, 16},
-			{SlotOrbital, 1},
+			{SlotOrbitalElec, 1},
 			{SlotShieldArmor, 20},
 			{SlotWeapon, 16},
 			{SlotShieldArmor, 20},
@@ -626,7 +675,7 @@ var Hulls = map[int]*Hull{
 		Mass: 0, Armor: 1500, FuelCapacity: 0, CargoCapacity: 65535,
 		IsStarbase: true,
 		Slots: []HullSlot{
-			{SlotOrbital, 1},
+			{SlotOrbitalElec, 1},
 			{SlotWeapon, 32},
 			{SlotElectrical, 4},
 			{SlotElectrical, 4},
@@ -636,7 +685,7 @@ var Hulls = map[int]*Hull{
 			{SlotWeapon, 32},
 			{SlotElectrical, 4},
 			{SlotWeapon, 32},
-			{SlotOrbital, 1},
+			{SlotOrbitalElec, 1},
 			{SlotShieldArmor, 20},
 			{SlotElectrical, 4},
 			{SlotShieldArmor, 20},
