@@ -92,18 +92,21 @@ This order changes the player's race password. The hash is computed using the St
 ## PlanetChangeBlock (Type 35) - 6 bytes
 
 ```
-PP PP FF XX XX XX
-└───┘ │  └─────┘
-  │   │     └─ Additional settings (TBD)
-  │   └─────── Flags byte
-  └──────────── Planet ID (11 bits)
+PP PP SS SS SS SS
+└───┘ └─────────┘
+  │        └── Settings (uint32 little-endian)
+  └─────────── Planet ID (11 bits)
 ```
 
-Flags byte (byte 2):
-| Bit      | Meaning                                        |
-|----------|------------------------------------------------|
-| 7 (0x80) | Contribute only leftover resources to research |
-| 0-6      | TBD                                            |
+Settings:
+| Bits  | Meaning                                        |
+|-------|------------------------------------------------|
+| 0     | Contribute only leftover resources to research |
+| 1-10  | Packet destination planet ID + 1 (0 = none)    |
+| 11-14 | Packet warp speed - 4                          |
+| 15-24 | Route destination planet ID + 1 (0 = none)     |
+
+See [planet-block.md](planet-block.md) for details.
 
 ## PlayersRelationChangeBlock (Type 38) - 1 byte per player
 
@@ -137,7 +140,11 @@ FF FF PP PP
   └───────── Fleet number (9 bits)
 ```
 
-This order assigns a battle plan to a fleet. Battle plan index 0 is the default plan; indices 1-4 correspond to custom battle plans.
+This order assigns a battle plan to a fleet. Battle plan index 0 is the default plan; the others are custom battle plans (a new player has plans 0-4).
+
+Orders creating or replacing a plan use the BattlePlanBlock (Type 30) of the M files. Tested with the host:
+- A new plan must take the first free number: the host hangs when a number is skipped.
+- A block without name (4 bytes) does not delete the plan. The host keeps the plan with an empty or random name.
 
 Example from test data:
 - `02 00 01 00` → Fleet 2 (Long Range Scout+ #3) assigned to plan 1 (Kill Starbase)

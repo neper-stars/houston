@@ -72,6 +72,8 @@ type File struct {
 	tech    data.TechRequirements
 	race    data.RaceTraits
 	designs map[designKey]bool // existing designs, true if some were ever built
+
+	battlePlans int // number of battle plans, including those created here
 }
 
 // New starts an order file for the turn contained in the player's .m file.
@@ -104,7 +106,7 @@ func New(mFile []byte, reg Registration) (*File, error) {
 	return f, nil
 }
 
-// readPlayer keeps what limits the designs of the player.
+// readPlayer keeps what limits the designs and battle plans of the player.
 func (f *File) readPlayer(turn []blocks.Block) {
 	f.designs = make(map[designKey]bool)
 	owners := store.FindDesignOwners(turn)
@@ -118,6 +120,10 @@ func (f *File) readPlayer(turn []blocks.Block) {
 		case blocks.DesignBlock:
 			if owner, ok := owners[i]; ok && owner == f.Player() {
 				f.designs[designKey{o.IsStarbase, o.DesignNumber}] = o.TotalBuilt > 0
+			}
+		case blocks.BattlePlanBlock:
+			if o.OwnerPlayerId == f.Player() {
+				f.battlePlans = max(f.battlePlans, o.PlanId+1)
 			}
 		}
 	}

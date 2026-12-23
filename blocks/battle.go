@@ -119,7 +119,7 @@ type BattlePlanBlock struct {
 	SecondaryTarget int    // Secondary target type (0-7)
 	AttackWho       int    // Attack policy (0-19)
 	Name            string // Plan name
-	Deleted         bool   // True if this plan was deleted
+	Deleted         bool   // True if the block has no name (4 bytes). The host does not delete the plan
 }
 
 // NewBattlePlanBlock creates a BattlePlanBlock from a GenericBlock
@@ -148,7 +148,8 @@ func (bpb *BattlePlanBlock) decode() {
 	bpb.SecondaryTarget = int((word1 >> 4) & 0x0F) // Bits 4-7
 	bpb.AttackWho = int(word1 >> 8)                // Bits 8-15
 
-	// If exactly 4 bytes, the plan was deleted
+	// Exactly 4 bytes were documented as a deleted plan. Never seen in our files, and
+	// the host does not delete the plan: it keeps it with an empty or random name.
 	if len(data) == 4 {
 		bpb.Deleted = true
 		return

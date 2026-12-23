@@ -133,6 +133,15 @@ func giveAgain(f *orders.File, b blocks.Block) (bool, error) {
 		return true, f.Research(o.BudgetPercent, o.CurrentField, o.NextField)
 	case blocks.ProductionQueueChangeBlock:
 		return true, f.Production(o.PlanetId, o.Items)
+	case blocks.PlanetChangeBlock:
+		return true, f.Settings(o.PlanetId, orders.PlanetSettings{
+			LeftoverToResearch: o.ContributeLeftover, RouteTo: o.RouteDestinationId,
+			PacketTo: o.PacketDestinationId, PacketWarp: o.PacketWarpSpeed,
+		})
+	case blocks.PlayersRelationChangeBlock:
+		return true, f.Relations(o.Relations)
+	case blocks.SetFleetBattlePlanBlock:
+		return true, f.UseBattlePlan(o.FleetNumber, o.BattlePlanIndex)
 	case blocks.WaypointAddBlock:
 		return true, f.AddWaypoint(o.FleetNumber, o.WaypointIndex, targetOf(o.WaypointChangeTaskBlock), o.Warp, taskOf(o.WaypointChangeTaskBlock))
 	case blocks.WaypointChangeTaskBlock:
