@@ -122,7 +122,7 @@ X files contain a FileHashBlock (Type 9) with 17 bytes of copy protection data.
 ```
 Offset  Size  Field
 ------  ----  -----
-0-1     2     Unknown (possibly flags or player ID)
+0-1     2     Size in bytes of the order blocks (see block-types.md)
 2-5     4     Serial number (uint32 LE) - decoded from registration string
 6-16    11    Hardware fingerprint (pbEnv) - machine identification data
 ```

@@ -200,11 +200,15 @@ func (ssb *SaveAndSubmitBlock) Encode() []byte {
 //  4. Bytes 0-3 become lSerial (SerialNumber field)
 //  5. Bytes 4-14 become pbEnv (hardware fingerprint, 11 bytes)
 //
+// Found only in X files, right after the file header.
+//
 // Format (17 bytes decrypted):
 //
-//	Bytes 0-3:   lSerial (32-bit LE) - registration serial number
-//	Bytes 4-14:  pbEnv (11 bytes) - hardware fingerprint (used in piracy detection)
-//	Bytes 15-16: pbEnv tail (2 bytes) - hardware fingerprint (NOT used in detection)
+//	Bytes 0-1:  size in bytes of the order blocks that follow, block headers
+//	            included. Messages (Type 40) and the footer are not counted.
+//	            The host silently ignores all orders if this value is wrong.
+//	Bytes 2-5:  lSerial (32-bit LE) - registration serial number
+//	Bytes 6-16: pbEnv (11 bytes) - hardware fingerprint (used in piracy detection)
 //
 // The pbEnv contains hardware fingerprint data:
 //
@@ -226,18 +230,18 @@ func (ssb *SaveAndSubmitBlock) Encode() []byte {
 type FileHashBlock struct {
 	GenericBlock
 
-	// SerialNumber is the 32-bit registration serial (bytes 0-3).
+	// OrdersSize is the total size of the order blocks in the file (bytes 0-1).
+	OrdersSize int
+
+	// SerialNumber is the 32-bit registration serial (bytes 2-5).
 	// Validated by FValidSerialLong: (lSerial / 1679616) must be in {2, 4, 6, 18, 22}
 	SerialNumber uint32
 
-	// HardwareHash is the machine fingerprint used for piracy detection (bytes 4-14, 11 bytes).
+	// HardwareHash is the machine fingerprint used for piracy detection (bytes 6-16, 11 bytes).
 	// Two players with same SerialNumber but different HardwareHash are flagged as cheaters.
 	HardwareHash []byte
 
-	// HardwareHashTail is the remaining fingerprint bytes NOT used in detection (bytes 15-16).
-	HardwareHashTail []byte
-
-	// Parsed hardware hash components (from HardwareHash bytes 4-14)
+	// Parsed hardware hash components (from HardwareHash)
 	LabelC       string // Volume label of C: drive (4 bytes, pbEnv offset 0-3)
 	TimestampC   uint16 // C: volume date/time (pbEnv offset 4-5)
 	LabelD       string // Volume label of D: drive (3 bytes, pbEnv offset 6-8)
@@ -258,32 +262,32 @@ func (fhb *FileHashBlock) decode() {
 		return
 	}
 
-	// Bytes 0-3: lSerial - registration serial number (32-bit LE)
-	fhb.SerialNumber = encoding.Read32(data, 0)
+	// Bytes 0-1: size of the order blocks
+	fhb.OrdersSize = int(encoding.Read16(data, 0))
 
-	// Bytes 4-14: pbEnv - hardware fingerprint used in piracy detection (11 bytes)
+	// Bytes 2-5: lSerial - registration serial number (32-bit LE)
+	fhb.SerialNumber = encoding.Read32(data, 2)
+
+	// Bytes 6-16: pbEnv - hardware fingerprint used in piracy detection (11 bytes)
+	env := data[6:17]
 	fhb.HardwareHash = make([]byte, 11)
-	copy(fhb.HardwareHash, data[4:15])
+	copy(fhb.HardwareHash, env)
 
-	// Bytes 15-16: pbEnv tail - NOT used in piracy detection (2 bytes)
-	fhb.HardwareHashTail = make([]byte, 2)
-	copy(fhb.HardwareHashTail, data[15:17])
-
-	// Parse hardware hash components (offsets relative to pbEnv start at byte 4)
+	// Parse hardware hash components
 	// pbEnv bytes 0-3: Label C: (volume label, null-terminated string)
-	fhb.LabelC = string(trimNullBytes(data[4:8]))
+	fhb.LabelC = string(trimNullBytes(env[0:4]))
 
 	// pbEnv bytes 4-5: C: date/time
-	fhb.TimestampC = encoding.Read16(data, 8)
+	fhb.TimestampC = encoding.Read16(env, 4)
 
 	// pbEnv bytes 6-8: Label D: (volume label, null-terminated string)
-	fhb.LabelD = string(trimNullBytes(data[10:13]))
+	fhb.LabelD = string(trimNullBytes(env[6:9]))
 
 	// pbEnv byte 9: D: date/time
-	fhb.TimestampD = data[13]
+	fhb.TimestampD = env[9]
 
 	// pbEnv byte 10: Drive sizes in 100s of MB
-	fhb.DriveSizesMB = data[14]
+	fhb.DriveSizesMB = env[10]
 }
 
 // trimNullBytes removes trailing null bytes from a byte slice
@@ -314,18 +318,14 @@ func (fhb *FileHashBlock) HardwareHashString() string {
 func (fhb *FileHashBlock) Encode() []byte {
 	data := make([]byte, 17)
 
-	// Bytes 0-3: lSerial - registration serial number
-	encoding.Write32(data, 0, fhb.SerialNumber)
+	// Bytes 0-1: size of the order blocks
+	encoding.Write16(data, 0, uint16(fhb.OrdersSize))
 
-	// Bytes 4-14: pbEnv - hardware fingerprint (11 bytes)
-	if len(fhb.HardwareHash) >= 11 {
-		copy(data[4:15], fhb.HardwareHash)
-	}
+	// Bytes 2-5: lSerial - registration serial number
+	encoding.Write32(data, 2, fhb.SerialNumber)
 
-	// Bytes 15-16: pbEnv tail (2 bytes)
-	if len(fhb.HardwareHashTail) >= 2 {
-		copy(data[15:17], fhb.HardwareHashTail)
-	}
+	// Bytes 6-16: pbEnv - hardware fingerprint (11 bytes)
+	copy(data[6:17], fhb.HardwareHash)
 
 	return data
 }

@@ -34,17 +34,13 @@ plus a shareware limitation system:
 
 **How it works:**
 
-Each player's .m file contains a FileHashBlock (type 9, 17 bytes) with:
+Each player's .x file contains a FileHashBlock (type 9, 17 bytes) with:
 
 | Offset | Size | Field | Description |
 |--------|------|-------|-------------|
-| 0-3 | 4 | lSerial | 32-bit registration serial number |
-| 4-14 | 11 | pbEnv | Hardware fingerprint (used in detection) |
-| 15-16 | 2 | pbEnv tail | Hardware fingerprint (NOT used in detection) |
-
-**Note:** Some documentation incorrectly lists bytes 0-1 as "Unknown" and lSerial at
-offset 2-5. Analysis of `FValidSerialLong` and `IPlrAlsoCheater` confirms that bytes 0-3
-are validated as the 32-bit serial number: `FValidSerialLong(CONCAT22(block[2:4], block[0:2]))`.
+| 0-1 | 2 | orders size | Size of the order blocks (see [block-types.md](block-types.md)) |
+| 2-5 | 4 | lSerial | 32-bit registration serial number |
+| 6-16 | 11 | pbEnv | Hardware fingerprint (used in detection) |
 
 During turn generation, the game compares all player pairs:
 ```

@@ -31,9 +31,14 @@ func FormatFileHash(block blocks.Block, index int) string {
 		return BuildOutput(header, hexSection, fieldsSection)
 	}
 
-	// Bytes 0-3: lSerial - registration serial number
-	fields = append(fields, FormatFieldRaw(0x00, 0x03, "lSerial",
-		fmt.Sprintf("0x%02X%02X%02X%02X", d[3], d[2], d[1], d[0]),
+	// Bytes 0-1: size of the order blocks
+	fields = append(fields, FormatFieldRaw(0x00, 0x01, "OrdersSize",
+		fmt.Sprintf("0x%02X%02X", d[1], d[0]),
+		fmt.Sprintf("uint16 LE = %d (bytes of order blocks, messages excluded)", fhb.OrdersSize)))
+
+	// Bytes 2-5: lSerial - registration serial number
+	fields = append(fields, FormatFieldRaw(0x02, 0x05, "lSerial",
+		fmt.Sprintf("0x%02X%02X%02X%02X", d[5], d[4], d[3], d[2]),
 		fmt.Sprintf("uint32 LE = %d (registration serial)", fhb.SerialNumber)))
 
 	// Serial validation info
@@ -53,47 +58,41 @@ func FormatFileHash(block blocks.Block, index int) string {
 	fields = append(fields, fmt.Sprintf("           %s Validation: lSerial/36^4 = %d -> %s",
 		TreeEnd, quotient, validStr))
 
-	// Bytes 4-14: pbEnv (11 bytes - used in piracy detection)
+	// Bytes 6-16: pbEnv (11 bytes - used in piracy detection)
 	fields = append(fields, "")
 	fields = append(fields, "── pbEnv (11 bytes, used in piracy detection) ──")
-	fields = append(fields, FormatFieldRaw(0x04, 0x0E, "pbEnv",
-		fmt.Sprintf("0x%s", HexDumpSingleLine(d[4:15])),
+	fields = append(fields, FormatFieldRaw(0x06, 0x10, "pbEnv",
+		fmt.Sprintf("0x%s", HexDumpSingleLine(d[6:17])),
 		"hardware fingerprint"))
 
 	// pbEnv components breakdown
 	fields = append(fields, "")
 	fields = append(fields, "── pbEnv Components ──")
 
-	// pbEnv bytes 0-3 (block offset 4-7): Label C:
-	fields = append(fields, FormatFieldRaw(0x04, 0x07, "LabelC",
-		fmt.Sprintf("0x%02X%02X%02X%02X", d[7], d[6], d[5], d[4]),
+	// pbEnv bytes 0-3 (block offset 6-9): Label C:
+	fields = append(fields, FormatFieldRaw(0x06, 0x09, "LabelC",
+		fmt.Sprintf("0x%02X%02X%02X%02X", d[9], d[8], d[7], d[6]),
 		fmt.Sprintf("%q (C: volume label)", fhb.LabelC)))
 
-	// pbEnv bytes 4-5 (block offset 8-9): C: timestamp
-	fields = append(fields, FormatFieldRaw(0x08, 0x09, "TimestampC",
-		fmt.Sprintf("0x%02X%02X", d[9], d[8]),
+	// pbEnv bytes 4-5 (block offset 10-11): C: timestamp
+	fields = append(fields, FormatFieldRaw(0x0A, 0x0B, "TimestampC",
+		fmt.Sprintf("0x%02X%02X", d[11], d[10]),
 		fmt.Sprintf("uint16 LE = 0x%04X (C: volume date/time)", fhb.TimestampC)))
 
-	// pbEnv bytes 6-8 (block offset 10-12): Label D:
-	fields = append(fields, FormatFieldRaw(0x0A, 0x0C, "LabelD",
-		fmt.Sprintf("0x%02X%02X%02X", d[12], d[11], d[10]),
+	// pbEnv bytes 6-8 (block offset 12-14): Label D:
+	fields = append(fields, FormatFieldRaw(0x0C, 0x0E, "LabelD",
+		fmt.Sprintf("0x%02X%02X%02X", d[14], d[13], d[12]),
 		fmt.Sprintf("%q (D: volume label)", fhb.LabelD)))
 
-	// pbEnv byte 9 (block offset 13): D: timestamp
-	fields = append(fields, FormatFieldRaw(0x0D, 0x0D, "TimestampD",
-		fmt.Sprintf("0x%02X", d[13]),
+	// pbEnv byte 9 (block offset 15): D: timestamp
+	fields = append(fields, FormatFieldRaw(0x0F, 0x0F, "TimestampD",
+		fmt.Sprintf("0x%02X", d[15]),
 		fmt.Sprintf("0x%02X (D: volume date/time)", fhb.TimestampD)))
 
-	// pbEnv byte 10 (block offset 14): Drive sizes
-	fields = append(fields, FormatFieldRaw(0x0E, 0x0E, "DriveSizesMB",
-		fmt.Sprintf("0x%02X", d[14]),
+	// pbEnv byte 10 (block offset 16): Drive sizes
+	fields = append(fields, FormatFieldRaw(0x10, 0x10, "DriveSizesMB",
+		fmt.Sprintf("0x%02X", d[16]),
 		fmt.Sprintf("%d (combined drive sizes in 100s of MB)", fhb.DriveSizesMB)))
-
-	// Bytes 15-16: pbEnv tail (NOT used in piracy detection)
-	fields = append(fields, "")
-	fields = append(fields, FormatFieldRaw(0x0F, 0x10, "pbEnv tail",
-		fmt.Sprintf("0x%02X%02X", d[16], d[15]),
-		"(NOT used in piracy detection)"))
 
 	// Summary
 	fields = append(fields, "")

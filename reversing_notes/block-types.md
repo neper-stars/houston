@@ -199,18 +199,19 @@ It is used for serial piracy detection (fCheater flag).
 
 | Offset | Size | Field | Description |
 |--------|------|-------|-------------|
-| 0-3 | 4 | lSerial | 32-bit registration serial number |
-| 4-14 | 11 | pbEnv | Hardware fingerprint (used in piracy detection) |
-| 15-16 | 2 | pbEnv tail | Hardware fingerprint (NOT copied to TURNSERIAL) |
+| 0-1 | 2 | orders size | Total size in bytes of the order blocks that follow |
+| 2-5 | 4 | lSerial | 32-bit registration serial number |
+| 6-16 | 11 | pbEnv | Hardware fingerprint (used in piracy detection) |
 
-**Important:** Some documentation incorrectly shows bytes 0-1 as "Unknown" with lSerial at
-offset 2-5. Analysis of `FValidSerialLong` confirms bytes 0-3 are the serial number.
+The block is only found in X files, right after the file header.
 
-**CORRECTION for X files:** bytes 0-1 hold the total size in bytes of the order blocks
-that follow, 2-byte block headers included and footer excluded (76 of 78 sample files).
-If this value is wrong, the host silently ignores every order in the file. Checked by
-generating turns with Stars! 2.6 JRC4. The layout of the remaining bytes in X files is
-therefore probably shifted by 2 compared to the table above (not verified).
+The orders size includes the 2-byte header of each block. It excludes messages (type 40),
+which come after the orders, and the footer. If it is wrong, the host silently ignores
+every order in the file (checked by generating turns with Stars! 2.6 JRC4).
+
+In all 78 sample X files the size is exact and the serial at offset 2 is valid according to
+`FValidSerialLong`. Older versions of these notes placed the serial at offset 0, where it is
+never valid.
 
 ### Serial Validation
 
@@ -226,8 +227,8 @@ return INVALID;
 
 ### Piracy Detection
 
-During turn generation, the game loads FileHashBlock from each player's .m file into
-the TURNSERIAL array (16 bytes per player, bytes 15-16 of block are discarded).
+During turn generation, the game loads FileHashBlock from each player's .x file into
+the TURNSERIAL array (16 bytes per player).
 
 Two players are flagged as cheaters (fCheater) if:
 1. Their lSerial values match (same registration)
