@@ -436,8 +436,8 @@ func (p *PlayerBlock) decode() error {
 
 		// Research settings (bytes 56-57, FDB 48-49)
 		p.ResearchPercentage = int(p.Decrypted[56])
-		p.CurrentResearchField = int(p.Decrypted[57] >> 4)
-		p.NextResearchField = int(p.Decrypted[57] & 0x0F)
+		p.CurrentResearchField = int(p.Decrypted[57] & 0x0F)
+		p.NextResearchField = int(p.Decrypted[57] >> 4)
 
 		// Research points spent in previous year (bytes 58-61, FDB 50-53)
 		p.ResearchPointsPrevYear = encoding.Read32(p.Decrypted, 58)
@@ -708,7 +708,7 @@ func (p *PlayerBlock) Encode() ([]byte, error) {
 
 		// Bytes 56-57: Research settings
 		data[fullDataStart+48] = byte(p.ResearchPercentage)
-		data[fullDataStart+49] = byte((p.CurrentResearchField&0x0F)<<4) | byte(p.NextResearchField&0x0F)
+		data[fullDataStart+49] = byte((p.NextResearchField&0x0F)<<4) | byte(p.CurrentResearchField&0x0F)
 
 		// Bytes 58-61: Research points spent in previous year
 		encoding.Write32(data, fullDataStart+50, p.ResearchPointsPrevYear)
