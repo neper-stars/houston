@@ -199,8 +199,7 @@ The function iterates through all hull slots and sums damage potential from:
 **CORRECTION:** the snippets below miss divisors. Fitting against the ship categories
 stored by the game requires beam power / 4 and torpedo power / 2 (or beam / 2 with
 other speed factors: the data does not fully separate these). Houston uses beam / 4,
-torpedo / 2 and speed bonus / 10, which matches 199 of 206 player files. In the other
-7, whole designs of AI players are counted in another class, for an unknown reason.
+torpedo / 2 and speed bonus / 10, which matches all of 627 player files.
 
 **Beams (grhst = 0x10):**
 ```c

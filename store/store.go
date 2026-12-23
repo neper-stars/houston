@@ -225,18 +225,22 @@ func (gs *GameStore) validateSource(source *FileSource) error {
 // mergeSource extracts and merges entities from a source.
 func (gs *GameStore) mergeSource(source *FileSource) error {
 	// First pass: Extract planet names from PlanetsBlock, designs, players, battle plans, messages, and events
-	// Brief designs (IsFullDesign=false) are stored separately - they belong to enemy players,
-	// and we'll associate them with the correct owner when processing enemy fleets.
+	// The owner of a design is given by its position in the file. When the file does not
+	// allow that, brief designs (IsFullDesign=false) are stored separately - they belong to
+	// enemy players, and we'll associate them with the correct owner when processing enemy fleets.
+	designOwners := findDesignOwners(source.Blocks)
 	briefDesigns := make(map[int]*blocks.DesignBlock) // keyed by design slot
 	messageIndex := 0
-	for _, block := range source.Blocks {
+	for i, block := range source.Blocks {
 		switch b := block.(type) {
 		case blocks.PlanetsBlock:
 			gs.mergePlanetsBlock(&b, source)
 		case blocks.DesignBlock:
-			if b.IsFullDesign {
+			if owner, ok := designOwners[i]; ok {
+				gs.mergeDesign(&b, owner, source)
+			} else if b.IsFullDesign {
 				// Full designs belong to the file's player
-				gs.mergeDesign(&b, source)
+				gs.mergeDesign(&b, source.PlayerIndex, source)
 			} else {
 				// Brief designs are for enemy ships - defer ownership assignment
 				briefDesigns[b.DesignNumber] = &b
@@ -341,7 +345,7 @@ func (gs *GameStore) mergeSource(source *FileSource) error {
 			// Check if we have a brief design for this slot
 			if briefDesign, ok := briefDesigns[slot]; ok {
 				// Create a design entity for this enemy player
-				gs.mergeDesignForOwner(briefDesign, owner, source)
+				gs.mergeDesign(briefDesign, owner, source)
 			}
 		}
 	}
@@ -412,56 +416,55 @@ func (gs *GameStore) mergePlanetsBlock(pb *blocks.PlanetsBlock, source *FileSour
 	}
 }
 
-// mergeDesign merges a design into the store.
-func (gs *GameStore) mergeDesign(db *blocks.DesignBlock, source *FileSource) {
-	entity := newDesignEntityFromBlock(db, source)
-	key := entity.Meta().Key
-
-	if existing, ok := gs.Designs.Get(key); ok {
-		if gs.resolver.ShouldReplace(existing, entity) {
-			existing.Meta().AddSource(source)
-			gs.Designs.Add(entity)
-		} else {
-			existing.Meta().AddSource(source)
+// findDesignOwners returns the owner of each design block, by index in the list.
+//
+// Files list the designs player by player, in the order of the player blocks,
+// each of which has the number of ship and starbase designs of the player. This
+// includes the designs of other players, even full ones when their parts are
+// known. Designs of a turn whose counts do not match are left out.
+func findDesignOwners(list []blocks.Block) map[int]int {
+	owners := make(map[int]int)
+	var ships, starbases []int       // expected owners, one per design
+	var shipBlocks, baseBlocks []int // indexes of the design blocks
+	endOfTurn := func() {
+		if len(ships) == len(shipBlocks) && len(starbases) == len(baseBlocks) {
+			for i, index := range shipBlocks {
+				owners[index] = ships[i]
+			}
+			for i, index := range baseBlocks {
+				owners[index] = starbases[i]
+			}
 		}
-	} else {
-		gs.Designs.Add(entity)
+		ships, starbases, shipBlocks, baseBlocks = nil, nil, nil, nil
 	}
+	for i, block := range list {
+		switch b := block.(type) {
+		case blocks.FileHeader:
+			endOfTurn() // a file can hold several turns
+		case blocks.PlayerBlock:
+			for range b.ShipDesignCount {
+				ships = append(ships, b.PlayerNumber)
+			}
+			for range b.StarbaseDesignCount {
+				starbases = append(starbases, b.PlayerNumber)
+			}
+		case blocks.DesignBlock:
+			if b.IsStarbase {
+				baseBlocks = append(baseBlocks, i)
+			} else {
+				shipBlocks = append(shipBlocks, i)
+			}
+		}
+	}
+	endOfTurn()
+	return owners
 }
 
-// mergeDesignForOwner merges a design into the store with a specific owner.
-// This is used for brief designs (scanned enemy ships) where the owner
-// is determined from the fleet that uses the design, not the file's PlayerIndex.
-func (gs *GameStore) mergeDesignForOwner(db *blocks.DesignBlock, owner int, source *FileSource) {
-	entityType := EntityTypeDesign
-	if db.IsStarbase {
-		entityType = EntityTypeStarbaseDesign
-	}
-
-	// Brief designs (scanned) have lower quality than full designs
-	quality := QualityPartial
-
-	entity := &DesignEntity{
-		meta: EntityMeta{
-			Key: EntityKey{
-				Type:   entityType,
-				Owner:  owner,
-				Number: db.DesignNumber,
-			},
-			BestSource: source,
-			Quality:    quality,
-			Turn:       source.Turn,
-		},
-		DesignNumber: db.DesignNumber,
-		Owner:        owner,
-		IsStarbase:   db.IsStarbase,
-		Name:         db.Name,
-		HullId:       db.HullId,
-		designBlock:  db,
-	}
-	entity.meta.AddSource(source)
-
+// mergeDesign merges a design of the given player into the store.
+func (gs *GameStore) mergeDesign(db *blocks.DesignBlock, owner int, source *FileSource) {
+	entity := newDesignEntityFromBlock(db, owner, source)
 	key := entity.Meta().Key
+
 	if existing, ok := gs.Designs.Get(key); ok {
 		if gs.resolver.ShouldReplace(existing, entity) {
 			existing.Meta().AddSource(source)

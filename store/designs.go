@@ -41,14 +41,11 @@ func (d *DesignEntity) SetDirty() {
 }
 
 // newDesignEntityFromBlock creates a DesignEntity from a DesignBlock.
-// The owner is taken from the source file's player index.
-func newDesignEntityFromBlock(db *blocks.DesignBlock, source *FileSource) *DesignEntity {
+func newDesignEntityFromBlock(db *blocks.DesignBlock, owner int, source *FileSource) *DesignEntity {
 	entityType := EntityTypeDesign
 	if db.IsStarbase {
 		entityType = EntityTypeStarbaseDesign
 	}
-
-	owner := source.PlayerIndex
 
 	// Full designs (with component info) have higher quality than partial designs
 	quality := QualityFull
