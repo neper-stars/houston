@@ -406,7 +406,7 @@ func formatTransportOrders(fields *[]string, d []byte, startOffset int, orders [
 		valueByte := d[offset]
 		actionByte := d[offset+1]
 		action := int(actionByte >> 4)
-		value := int(valueByte)
+		value := int(actionByte&0x0F)<<8 | int(valueByte)
 
 		cargoName := blocks.CargoTypeName(i)
 		unit := blocks.CargoTypeUnit(i)

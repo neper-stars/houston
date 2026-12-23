@@ -199,11 +199,13 @@ FF FF WW XX XX XX YY YY TT TT WK TY
 When task = 1 (Transport), additional bytes encode cargo orders:
 
 ```
-For each cargo type (Ironium, Boranium, Germanium, Colonists):
-  VV AA
-  │  └── Action (high nibble): action << 4
-  └───── Value (amount in kT or percentage)
+For each cargo type (Ironium, Boranium, Germanium, Colonists, Fuel), a uint16 LE:
+  bits 0-11:  Value (amount in kT or percentage, 0-4095)
+  bits 12-15: Action
 ```
+
+The game drops the bytes after the last non-zero one, so the extension can be shorter than
+10 bytes. The 12-bit value was checked by loading more than 255 kT in a generated turn.
 
 **Transport actions:**
 | Value | Action              |

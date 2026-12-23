@@ -67,7 +67,19 @@ const TransportCargoTypeCount = 5
 // TransportOrder represents a transport task for a single cargo type
 type TransportOrder struct {
 	Action int // Transport action type (0-8)
-	Value  int // Amount in kT or percentage depending on action
+	Value  int // Amount in kT or percentage depending on action (0-4095)
+}
+
+// readTransportOrder reads a transport order: the value in bits 0-11, the
+// action in bits 12-15.
+func readTransportOrder(data []byte, offset int) TransportOrder {
+	v := int(encoding.Read16(data, offset))
+	return TransportOrder{Action: v >> 12, Value: v & 0xFFF}
+}
+
+// writeTransportOrder writes a transport order in the format of readTransportOrder.
+func writeTransportOrder(data []byte, offset int, o TransportOrder) {
+	encoding.Write16(data, offset, uint16((o.Action&0x0F)<<12|o.Value&0xFFF))
 }
 
 // TransportTaskName returns the human-readable name for a transport action
@@ -149,8 +161,7 @@ func (wb *WaypointBlock) decode() {
 		for i := 0; i < TransportCargoTypeCount; i++ {
 			offset := 8 + (i * 2)
 			if offset+1 < len(data) {
-				wb.TransportOrders[i].Value = int(data[offset] & 0xFF)
-				wb.TransportOrders[i].Action = int(data[offset+1]&0xFF) >> 4
+				wb.TransportOrders[i] = readTransportOrder(data, offset)
 			}
 		}
 	}
@@ -185,8 +196,7 @@ func (wb *WaypointBlock) Encode() []byte {
 	if wb.WaypointTask == WaypointTaskTransport && size >= 18 {
 		for i := 0; i < TransportCargoTypeCount; i++ {
 			offset := 8 + (i * 2)
-			data[offset] = byte(wb.TransportOrders[i].Value)
-			data[offset+1] = byte((wb.TransportOrders[i].Action & 0x0F) << 4)
+			writeTransportOrder(data, offset, wb.TransportOrders[i])
 		}
 	} else if len(wb.AdditionalBytes) > 0 {
 		copy(data[8:], wb.AdditionalBytes)
@@ -388,8 +398,7 @@ func (wctb *WaypointChangeTaskBlock) decode() {
 		for i := 0; i < TransportCargoTypeCount; i++ {
 			offset := 12 + (i * 2)
 			if offset+1 < len(data) {
-				wctb.TransportOrders[i].Value = int(data[offset] & 0xFF)
-				wctb.TransportOrders[i].Action = int(data[offset+1]&0xFF) >> 4
+				wctb.TransportOrders[i] = readTransportOrder(data, offset)
 			}
 		}
 	}
@@ -444,8 +453,7 @@ func (wctb *WaypointChangeTaskBlock) Encode() []byte {
 		// Transport orders: 2 bytes per cargo type (5 types)
 		for i := 0; i < TransportCargoTypeCount; i++ {
 			offset := baseSize + (i * 2)
-			data[offset] = byte(wctb.TransportOrders[i].Value)
-			data[offset+1] = byte((wctb.TransportOrders[i].Action & 0x0F) << 4)
+			writeTransportOrder(data, offset, wctb.TransportOrders[i])
 		}
 	case WaypointTaskPatrol:
 		data[12] = byte(wctb.SubTaskIndex)
