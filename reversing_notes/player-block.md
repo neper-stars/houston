@@ -223,18 +223,16 @@ bombPower = (bomb.dDmgCol + bomb.dDmgBldg) × count × 2
 dpBombs += bombPower;
 ```
 
-**Electrical Items (grhst = 0x800, item IDs 12 or 13):**
+**Item numbers in decompiled code start at 0** (as in the design slots of the files),
+while the IDs in the part tables of stars.exe, and in houston's `data` package,
+start at 1. The tables below give both.
 
-The code checks for electrical items with ID 0x0C (12) or 0x0D (13):
+**Electrical Items (grhst = 0x800, slot items 12 or 13):**
 
-| ID | Name             | grAbility | Multiplier     |
-|----|------------------|-----------|----------------|
-| 12 | Jammer 50        | 50        | 1.50× per unit |
-| 13 | Energy Capacitor | 10        | 1.10× per unit |
-
-**Note:** It's unclear why Jammer 50 (a defensive jammer) is included here.
-This may be a bug in the original code - logically only Energy Capacitor (13)
-and Flux Capacitor (14) should boost beam damage, but 14 is NOT checked.
+| Slot item | ID | Name             | grAbility | Multiplier     |
+|-----------|----|------------------|-----------|----------------|
+| 12        | 13 | Energy Capacitor | 10        | 1.10× per unit |
+| 13        | 14 | Flux Capacitor   | 20        | 1.20× per unit |
 
 ```c
 // pctCap starts at 1000 (representing 100.0%)
@@ -290,10 +288,6 @@ The returned power value determines ship category:
 5. **Bomb power**: Bombs contribute total colonist + building damage × 2 × count,
    making heavy bombers score as powerful warships.
 
-6. **Missing Flux Capacitor**: The code checks items 12 and 13 but NOT 14
-   (Flux Capacitor). This appears to be a bug - Flux Capacitor doesn't
-   contribute to power scoring despite being a beam damage booster.
-
 ### SpdOfShip() - Ship Speed Calculation
 
 Calculates combat speed for a ship design.
@@ -315,23 +309,15 @@ For score calculation, called as: `SpdOfShip(NULL, 0, NULL, 0, lpshdef)`
 
 Iterates hull slots to find:
 - Engine type and count
-- Thrusters (grhst=0x800, item 4): +1 speed each
-- Maneuver jets (grhst=0x1000, item 7): +1 speed each
-- Overthruster (grhst=0x1000, item 8): +2 speed each
-- Robo-Ultra-Miner (grhst=0x80, item 6): +0.5 speed each
-- Interspace-10 engine (id=8): +0.5 speed each
-
-**NOTE:** The Robo-Ultra-Miner speed bonus is suspect - a mining robot providing combat
-speed is unusual. Earlier decompilation notes incorrectly called this "Sub-light motor",
-but item 6 in category 0x80 (Mining) is definitively the Robo-Ultra-Miner. This may be:
-- A decompilation error (wrong item ID or category)
-- An undocumented game feature
-- Dead code that never executes in practice
-Needs in-game verification.
+- Multi Function Pod (grhst=0x800, slot item 4): +1 speed each
+- Maneuver jets (grhst=0x1000, slot item 7): +1 speed each
+- Overthruster (grhst=0x1000, slot item 8): +2 speed each
+- Alien Miner (grhst=0x80, slot item 6): +0.5 speed each
+- Enigma Pulsar engine (slot item 8): +0.5 speed each
 
 **Step 2: Determine Base Warp**
 
-For ramscoop engines (IDs 7, 8, 9, 14, 15):
+For the warp 10 engines (slot items 7, 8, 9, 14, 15):
 ```c
 baseWarp = 10;
 ```
@@ -372,39 +358,25 @@ if (finalSpeed < 0) finalSpeed = 0;
 
 #### Speed Equipment Summary
 
-| Slot Type     | Item ID | Name             | Speed Bonus |
-|---------------|---------|------------------|-------------|
-| 0x800 (Elec)  | 4       | Thruster         | +1.0        |
-| 0x80 (Mining) | 6       | Robo-Ultra-Miner | +0.5        |
-| 0x1000        | 7       | Maneuver Jet     | +1.0        |
-| 0x1000        | 8       | Overthruster     | +2.0        |
-| Engine        | 8       | Interspace-10    | +0.5        |
-
-**Note:** The Robo-Ultra-Miner speed bonus is hardcoded in SpdOfShip, not in
-the part data. This may be an undocumented feature. Needs in-game verification
-on a Mini-Miner with Robo-Ultra-Miner equipped.
+| Slot Type     | Slot item | ID | Name               | Speed Bonus |
+|---------------|-----------|----|--------------------|-------------|
+| 0x800 (Elec)  | 4         | 5  | Multi Function Pod | +1.0        |
+| 0x80 (Mining) | 6         | 7  | Alien Miner        | +0.5        |
+| 0x1000        | 7         | 8  | Maneuver Jet       | +1.0        |
+| 0x1000        | 8         | 9  | Overthruster       | +2.0        |
+| Engine        | 8         | 9  | Enigma Pulsar      | +0.5        |
 
 #### Hardcoded Warp-10 Engines
 
-The code checks for engine IDs 7, 8, 9, 14, 15 specifically:
+The code checks for these engines specifically:
 
-| ID | Name                       |
-|----|----------------------------|
-| 7  | Trans-Galactic Drive       |
-| 8  | Interspace-10              |
-| 9  | Enigma Pulsar              |
-| 14 | Trans-Galactic Super Scoop |
-| 15 | Trans-Galactic Mizer Scoop |
-
-**Note:** This list does NOT include all ramscoop engines. The following are
-ramscoops but are NOT in the hardcoded warp-10 list:
-- ID 11: Radiating Hydro-Ram Scoop
-- ID 12: Sub-Galactic Fuel Scoop
-- ID 13: Trans-Galactic Fuel Scoop
-- ID 16: Galaxy Scoop
-
-For binary compatibility, Houston should use these exact IDs (7, 8, 9, 14, 15)
-rather than trying to detect "ramscoops" generically.
+| Slot item | ID | Name                       |
+|-----------|----|----------------------------|
+| 7         | 8  | Interspace-10              |
+| 8         | 9  | Enigma Pulsar              |
+| 9         | 10 | Trans-Star 10              |
+| 14        | 15 | Trans-Galactic Mizer Scoop |
+| 15        | 16 | Galaxy Scoop               |
 
 #### Key Insights
 
@@ -416,14 +388,8 @@ rather than trying to detect "ramscoops" generically.
 
 3. **Speed cap**: Maximum speed is 8, minimum is 0.
 
-4. **Half-thrusters**: Robo-Ultra-Miner and Interspace-10 each give +0.5,
+4. **Half-thrusters**: Alien Miner and Enigma Pulsar each give +0.5,
    rounded: 1 gives +1, 2 gives +1, 3 gives +2, etc.
-
-5. **Robo-Ultra-Miner speed bonus**: The code hardcodes a +0.5 combat speed
-   bonus for Mining slot (grhst 0x80) item ID 6 (Robo-Ultra-Miner). This is
-   NOT stored in the part data - it's a special case in SpdOfShip. This appears
-   to be an undocumented feature. Can be verified in-game by comparing combat
-   speed of a Mini-Miner with Robo-Ultra-Miner vs other mining robots equipped.
 
 ### Example Calculation
 

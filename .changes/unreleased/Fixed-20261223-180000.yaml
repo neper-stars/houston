@@ -1,0 +1,3 @@
+kind: Fixed
+body: The IDs of the Super Fuel Tank, Maneuvering Jet and Overthruster were shifted, and the combat power and speed of designs used the wrong special parts. ElecThruster is removed, it was the Multi Function Pod
+time: 2026-12-23T18:00:00.000000000+01:00

@@ -413,6 +413,16 @@ func TestGetTerraformer(t *testing.T) {
 	assert.Nil(t, GetTerraformer(9999))
 }
 
+// The IDs are those of the part table in stars.exe.
+func TestMechanicalIDs(t *testing.T) {
+	for id, name := range map[int]string{
+		6: "Fuel Tank", 7: "Super Fuel Tank", 8: "Maneuvering Jet", 9: "Overthruster", 10: "Jump Gate",
+	} {
+		assert.Equal(t, name, GetMechanical(id).Name)
+		assert.Equal(t, id, GetMechanical(id).ID)
+	}
+}
+
 func TestGetPlanetaryDefense(t *testing.T) {
 	// Test with defined constant
 	def := GetPlanetaryDefense(DefensePlanetaryShield)

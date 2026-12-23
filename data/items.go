@@ -407,11 +407,8 @@ const (
 )
 
 // Mechanical item IDs
-// NOTE: IDs updated to match decompiled SpdOfShip() which uses:
-//   - Maneuver Jet = 7 (grhst=0x1000)
-//   - Overthruster = 8 (grhst=0x1000)
-//
-// Previous values were MechManeuveringJet=8, MechOverthruster=9 - need test data to validate.
+// These are the IDs of the part tables in stars.exe, which start at 1. The items
+// in design slots, and so the numbers in decompiled code, start at 0.
 const (
 	MechColonizationModule        = 1
 	MechOrbitalConstructionModule = 2
@@ -419,27 +416,23 @@ const (
 	MechSuperCargoPod             = 4
 	MechMultiCargoPod             = 5
 	MechFuelTank                  = 6
-	MechManeuveringJet            = 7 // Was 8 - updated per decompiled SpdOfShip()
-	MechOverthruster              = 8 // Was 9 - updated per decompiled SpdOfShip()
-	MechSuperFuelTank             = 9 // Was 7 - shifted due to Maneuver Jet/Overthruster fix
+	MechSuperFuelTank             = 7
+	MechManeuveringJet            = 8
+	MechOverthruster              = 9
 	MechJumpGate                  = 10
 	MechBeamDeflector             = 11
 )
 
 // Mining robot item IDs
 // Mining robot items (category 0x80).
-// NOTE: Decompiled SpdOfShip() hardcodes a +0.5 speed bonus for MiningRoboUltra (ID 6).
-// Earlier documentation incorrectly referred to this as "Sub-light Motor" - that was an error.
-// There is no separate "Sub-light Motor" item; the speed bonus is an undocumented feature
-// of the Robo-Ultra-Miner.
 const (
 	MiningRoboMidget = iota + 1
 	MiningRoboMini
 	MiningRobo
 	MiningRoboMaxi
 	MiningRoboSuper
-	MiningRoboUltra // Has hardcoded +0.5 speed bonus in SpdOfShip()
-	MiningAlien
+	MiningRoboUltra
+	MiningAlien // Also gives half a point of battle speed
 	MiningOrbitalAdj
 )
 
@@ -800,7 +793,7 @@ var Engines = map[int]*Engine{
 	},
 	EngineEnigmaPulsar: {
 		ID: EngineEnigmaPulsar, Name: "Enigma Pulsar",
-		Tech: TechRequirements{Energy: 7, Propulsion: 13, Electronics: 5, Biotech: 9},
+		Tech: TechRequirements{Energy: 7, Propulsion: 13, Construction: 5, Electronics: 9},
 		Mass: 20, Cost: Cost{40, 12, 15, 11},
 		SafeSpeed: 10, FreeSpeed: 0, BattleSpeed: 1,
 		FuelPerMg: [11]int{0, 0, 0, 0, 0, 0, 0, 65, 75, 85, 95},
@@ -1064,16 +1057,12 @@ var Torpedoes = map[int]*Torpedo{
 }
 
 // Electrical IDs (1-indexed)
-// NOTE: Decompiled SpdOfShip() references "Thruster" at item 4 in category 0x800 (Electrical).
-// This conflicts with ElecUltraStealthCloak. The slot may have dual-purpose items,
-// or the decompiled code uses different item numbering. Need test data to validate.
 const (
 	ElecTransportCloaking = iota + 1
 	ElecStealthCloak
 	ElecSuperStealthCloak
-	ElecUltraStealthCloak       // Also ElecThruster per SpdOfShip() - +1 speed bonus
-	ElecThruster            = 4 // Per decompiled SpdOfShip() - same slot as UltraStealthCloak
-	ElecMultiFunctionPod    = 5
+	ElecUltraStealthCloak
+	ElecMultiFunctionPod    = 5 // Also gives one point of battle speed
 	ElecBattleComputer      = 6
 	ElecBattleSuperComputer = 7
 	ElecBattleNexus         = 8
@@ -1143,7 +1132,6 @@ type Mechanical struct {
 }
 
 // Mechanicals contains all mechanical component definitions
-// NOTE: IDs reordered to match decompiled SpdOfShip() - Maneuver Jet=7, Overthruster=8
 var Mechanicals = map[int]*Mechanical{
 	MechColonizationModule:        {ID: MechColonizationModule, Name: "Colonization Module", Tech: TechRequirements{}, Mass: 32, Cost: Cost{10, 12, 10, 10}, Colonizer: true},
 	MechOrbitalConstructionModule: {ID: MechOrbitalConstructionModule, Name: "Orbital Construction Module", Tech: TechRequirements{}, Mass: 50, Cost: Cost{20, 20, 15, 15}, OrbitalBuild: true},

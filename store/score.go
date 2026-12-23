@@ -493,8 +493,8 @@ func (d *DesignEntity) GetCombatPower() int {
 		case blocks.ItemCategoryEngine:
 			engineID = itemID
 			engineCount += count
-			// Interspace-10 gives +0.5 speed per engine
-			if itemID == data.EngineInterspace10 {
+			// Enigma Pulsar: +0.5 speed per engine
+			if itemID == data.EngineEnigmaPulsar {
 				halfThrusters += count
 			}
 
@@ -525,30 +525,21 @@ func (d *DesignEntity) GetCombatPower() int {
 			}
 
 		case blocks.ItemCategoryElectrical:
-			// PRESERVED BUG: Code checks items 12 (Jammer 50) and 13 (Energy Capacitor)
-			// but NOT 14 (Flux Capacitor). Including Jammer 50 appears to be a bug.
-			if itemID == data.ElecJammer50 || itemID == data.ElecEnergyCapacitor {
-				if elec := data.GetElectrical(itemID); elec != nil {
-					// Capacitor bonus stacks multiplicatively
-					// pctCap = pctCap × (100 + bonus) / 100
-					bonus := elec.CapacitorBonus
-					if itemID == data.ElecJammer50 {
-						// Jammer 50 uses BeamDeflection as the "bonus" (bug)
-						bonus = elec.BeamDeflection
-					}
-					for i := 0; i < count; i++ {
-						pctCap = pctCap * (100 + bonus) / 100
-					}
+			// Capacitor bonus stacks multiplicatively
+			// pctCap = pctCap × (100 + bonus) / 100
+			if elec := data.GetElectrical(itemID); elec != nil && elec.CapacitorBonus > 0 {
+				for i := 0; i < count; i++ {
+					pctCap = pctCap * (100 + elec.CapacitorBonus) / 100
 				}
 			}
-			// Thruster: +1 speed each
-			if itemID == data.ElecThruster {
+			// Multi Function Pod: +1 speed each
+			if itemID == data.ElecMultiFunctionPod {
 				thrusters += count
 			}
 
 		case blocks.ItemCategoryMiningRobot:
-			// Robo-Ultra-Miner: +0.5 speed each (hardcoded in original SpdOfShip)
-			if itemID == data.MiningRoboUltra {
+			// Alien Miner: +0.5 speed each
+			if itemID == data.MiningAlien {
 				halfThrusters += count
 			}
 
@@ -595,19 +586,15 @@ func (d *DesignEntity) calculateSpeed(engineID, engineCount, thrusters, halfThru
 	}
 
 	// Determine base warp
-	// Hardcoded warp-10 engines: IDs 7, 8, 9, 14, 15
-	// - 7: Trans-Galactic Drive
-	// - 8: Interspace-10
-	// - 9: Enigma Pulsar
-	// - 14: Trans-Galactic Super Scoop
-	// - 15: Trans-Galactic Mizer Scoop
+	// The original code lists the warp-10 engines as slot items 7, 8, 9, 14, 15,
+	// which are the IDs 8, 9, 10, 15, 16.
 	var baseWarp int
 	switch engineID {
-	case data.EngineTransGalacticDrive,
-		data.EngineInterspace10,
+	case data.EngineInterspace10,
 		data.EngineEnigmaPulsar,
-		data.EngineTransGalacticSuperScoop,
-		data.EngineTransGalacticMizerScoop:
+		data.EngineTransStar10,
+		data.EngineTransGalacticMizerScoop,
+		data.EngineGalaxyScoop:
 		baseWarp = 10
 	default:
 		// Find highest warp where fuel usage ≤ 120mg
