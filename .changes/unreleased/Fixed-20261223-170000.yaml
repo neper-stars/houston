@@ -1,3 +1,0 @@
-kind: Fixed
-body: Transport orders of waypoints support amounts up to 4095 instead of 255
-time: 2026-12-23T17:00:00.000000000+01:00

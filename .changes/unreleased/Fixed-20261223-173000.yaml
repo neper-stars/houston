@@ -1,3 +1,0 @@
-kind: Fixed
-body: Cargo transfer orders only contain the amounts of the cargo types they move, the direction is given by their sign. Medium transfers are decoded too
-time: 2026-12-23T17:30:00.000000000+01:00
