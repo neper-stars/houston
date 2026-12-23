@@ -1,6 +1,7 @@
 package orders_test
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -18,7 +19,12 @@ import (
 
 func startOrders(t *testing.T) *orders.File {
 	t.Helper()
-	m, err := os.ReadFile(filepath.Join(gameDir, "game.m1"))
+	return startOrdersOf(t, me)
+}
+
+func startOrdersOf(t *testing.T, player int) *orders.File {
+	t.Helper()
+	m, err := os.ReadFile(filepath.Join(gameDir, fmt.Sprintf("game.m%d", player+1)))
 	require.NoError(t, err)
 	return newOrders(t, m)
 }
@@ -94,8 +100,13 @@ func TestFile_SameAsClient(t *testing.T) {
 		require.NoError(t, err)
 		list, err := parser.FileData(data).BlockList()
 		require.NoError(t, err, path)
+		h, ok := list[0].(blocks.FileHeader)
+		require.True(t, ok, path)
+		if h.PlayerIndex() > 1 {
+			return nil // the test game only has two players
+		}
 		for _, b := range list {
-			f := startOrders(t)
+			f := startOrdersOf(t, h.PlayerIndex())
 			known, err := giveAgain(f, b)
 			if !known {
 				continue
@@ -122,6 +133,46 @@ func giveAgain(f *orders.File, b blocks.Block) (bool, error) {
 		return true, f.Research(o.BudgetPercent, o.CurrentField, o.NextField)
 	case blocks.ProductionQueueChangeBlock:
 		return true, f.Production(o.PlanetId, o.Items)
+	case blocks.WaypointAddBlock:
+		return true, f.AddWaypoint(o.FleetNumber, o.WaypointIndex, targetOf(o.WaypointChangeTaskBlock), o.Warp, taskOf(o.WaypointChangeTaskBlock))
+	case blocks.WaypointChangeTaskBlock:
+		return true, f.ChangeWaypoint(o.FleetNumber, o.WaypointIndex, targetOf(o), o.Warp, taskOf(o))
+	case blocks.WaypointDeleteBlock:
+		return true, f.DeleteWaypoint(o.FleetNumber, o.WaypointNumber)
+	case blocks.WaypointRepeatOrdersBlock:
+		return true, f.RepeatOrders(o.FleetNumber, o.EnableRepeat)
 	}
 	return false, nil
+}
+
+func targetOf(o blocks.WaypointChangeTaskBlock) orders.Target {
+	switch o.TargetType {
+	case blocks.WaypointTargetPlanet:
+		return orders.AtPlanet(o.Target, o.X, o.Y)
+	case blocks.WaypointTargetFleet:
+		return orders.AtFleet(o.TargetOwner, o.Target, o.X, o.Y)
+	case blocks.WaypointTargetDeepSpace:
+		return orders.AtPoint(o.X, o.Y)
+	default:
+		return orders.AtObject(o.Target, o.X, o.Y)
+	}
+}
+
+func taskOf(o blocks.WaypointChangeTaskBlock) orders.Task {
+	switch o.WaypointTask {
+	case blocks.WaypointTaskTransport:
+		return orders.Transport(o.TransportOrders)
+	case blocks.WaypointTaskColonize:
+		return orders.Colonize
+	case blocks.WaypointTaskRemoteMining:
+		return orders.RemoteMine
+	case blocks.WaypointTaskMergeFleet:
+		return orders.MergeFleet
+	case blocks.WaypointTaskScrapFleet:
+		return orders.ScrapFleet
+	case blocks.WaypointTaskPatrol:
+		return orders.Patrol(o.PatrolRange)
+	default:
+		return orders.NoTask
+	}
 }

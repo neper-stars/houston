@@ -36,7 +36,7 @@ const (
 )
 
 // engineSlots limits the number of games running at the same time.
-var engineSlots = make(chan struct{}, 6)
+var engineSlots = make(chan struct{}, 8)
 
 // newOrders starts an order file for a .m file with the registration found in
 // one of the sample files.
