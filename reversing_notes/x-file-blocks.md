@@ -8,6 +8,26 @@ Fleet IDs in order blocks are 16-bit little-endian values: bits 0-8 are the flee
 bits 9-12 the player index of the owner. Fleet 2 of player 1 (the second player) is
 `02 02`. Orders of any other player than the first one are wrong without the owner.
 
+## Cargo transfers (Types 1 and 2) - Variable length
+
+```
+FF FF TT TT OO MM [amounts...]
+└───┘ └───┘ │  │  └── One signed amount for each bit set in MM
+  │     │   │  └───── Cargo types: bit 0 Ironium, 1 Boranium, 2 Germanium, 3 Colonists, 4 Fuel
+  │     │   └──────── Object types: target in the high nibble, fleet (2) in the low nibble
+  │     └──────────── Target ID (planet or fleet ID)
+  └────────────────── Fleet ID
+```
+
+Object types are the same as for waypoints (1 = planet, 2 = fleet). Amounts have 1 byte in
+type 1 and 2 bytes in type 2. They are positive when the fleet receives the cargo. All of
+this was checked with generated turns. Type 25 (32-bit amounts) was never seen.
+
+**Examples from test data:**
+- `01 00 15 00 12 08 19` → Fleet 1 loads 25 kT of colonists from planet 21
+- `00 00 02 00 22 0F FE 02 FC 05` → Fleet 0 gives 2 kT of ironium and 4 kT of germanium to
+  fleet 2, and receives 2 kT of boranium and 5 kT of colonists
+
 ## ResearchChangeBlock (Type 34) - 2 bytes
 
 ```

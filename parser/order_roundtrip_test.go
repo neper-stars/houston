@@ -44,6 +44,8 @@ func TestOrderBlocks_RoundTrip(t *testing.T) {
 
 func encodeOrder(b blocks.Block) ([]byte, bool) {
 	switch o := b.(type) {
+	case blocks.ManualSmallLoadUnloadTaskBlock:
+		return o.Encode(), true
 	case blocks.WaypointDeleteBlock:
 		return o.Encode(), true
 	case blocks.WaypointAddBlock:
