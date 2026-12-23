@@ -141,6 +141,14 @@ func giveAgain(f *orders.File, b blocks.Block) (bool, error) {
 		return true, f.DeleteWaypoint(o.FleetNumber, o.WaypointNumber)
 	case blocks.WaypointRepeatOrdersBlock:
 		return true, f.RepeatOrders(o.FleetNumber, o.EnableRepeat)
+	case blocks.ManualSmallLoadUnloadTaskBlock:
+		with := orders.AtPlanet(o.TargetNumber, 0, 0)
+		if o.TargetType() == blocks.WaypointTargetFleet {
+			with = orders.AtFleet(o.TargetNumber>>9, o.TargetNumber&0x1FF, 0, 0)
+		}
+		return true, f.TransferCargo(o.FleetNumber&0x1FF, with, orders.Cargo{
+			Ironium: o.Ironium, Boranium: o.Boranium, Germanium: o.Germanium, Colonists: o.Colonists, Fuel: o.Fuel,
+		})
 	}
 	return false, nil
 }
