@@ -461,11 +461,15 @@ func calculateShipScore(unarmed, escort, capital, planetCount int) int {
 // Source: Decompiled from UTIL::LComputePower at MEMORY_UTIL:0x0b32
 //
 // The function calculates damage potential from:
-// - Beam weapons (grhst = 0x10): dp × count × (range + 3), halved for sappers
-// - Torpedoes (grhst = 0x20): dp × count × (range - 2)
+// - Beam weapons (grhst = 0x10): dp × count × (range + 3) / 4, halved for sappers
+// - Torpedoes (grhst = 0x20): dp × count × (range - 2) / 2
 // - Bombs (grhst = 0x40): (killRate + structureKill) × count × 2
 // - Capacitors multiply beam damage (capped at 255%)
-// - Speed bonus: dpBeams × (speed - 4)
+// - Speed bonus: dpBeams × (speed - 4) / 10
+//
+// The divisors are missing from the decompilation notes. They were fitted to the
+// ship categories stored by the game in 206 player files. Those files need beam
+// and torpedo divisors, but do not settle the exact speed and sapper factors.
 func (d *DesignEntity) GetCombatPower() int {
 	if d.designBlock == nil {
 		return 0
@@ -496,8 +500,8 @@ func (d *DesignEntity) GetCombatPower() int {
 
 		case blocks.ItemCategoryBeamWeapon:
 			if beam := data.GetBeamWeapon(itemID); beam != nil {
-				// beamPower = dp × count × (range + 3)
-				beamPower := beam.Power * count * (beam.Range + 3)
+				// beamPower = dp × count × (range + 3) / 4
+				beamPower := beam.Power * count * (beam.Range + 3) / 4
 				// Sappers (IsSapper or IsGatling) have power halved
 				if beam.IsSapper || beam.IsGatling {
 					beamPower /= 2
@@ -507,8 +511,8 @@ func (d *DesignEntity) GetCombatPower() int {
 
 		case blocks.ItemCategoryTorpedo:
 			if torpedo := data.GetTorpedo(itemID); torpedo != nil {
-				// torpPower = dp × count × (range - 2)
-				torpPower := torpedo.Power * count * (torpedo.Range - 2)
+				// torpPower = dp × count × (range - 2) / 2
+				torpPower := torpedo.Power * count * (torpedo.Range - 2) / 2
 				if torpPower > 0 {
 					dpTorps += torpPower
 				}
@@ -571,9 +575,9 @@ func (d *DesignEntity) GetCombatPower() int {
 	// Calculate ship speed for speed bonus
 	speed := d.calculateSpeed(engineID, engineCount, thrusters, halfThrusters)
 
-	// Speed bonus: dpBeams × (speed - 4)
+	// Speed bonus: dpBeams × (speed - 4) / 10
 	// Speed 4 is baseline (no bonus)
-	speedBonus := dpBeams * (speed - 4)
+	speedBonus := dpBeams * (speed - 4) / 10
 
 	// Total power
 	totalPower := dpBombs + dpBeams + speedBonus + dpTorps
