@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Store: the habitability of planets was sometimes a few percent too low, and with it the maximum population, the resources and the score. Colonists above 3 times the maximum population no longer produce resources'
+time: 2026-12-23T12:10:00.000000001+01:00

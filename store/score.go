@@ -119,11 +119,12 @@ func (gs *GameStore) CResourcesAtPlanet(planet *PlanetEntity, player *PlayerEnti
 
 	// Step 3: Overcrowding Adjustment
 	// If population exceeds max capacity, excess contributes at 50% efficiency
+	// The part above 3 times the maximum contributes nothing.
 	// MaxPopulation returns actual colonists, convert to file units for this calculation
 	maxPopFileUnits := gs.MaxPopulation(planet, player) / 100
 	effectivePop := popFileUnits
 	if popFileUnits > maxPopFileUnits && maxPopFileUnits > 0 {
-		effectivePop = (popFileUnits-maxPopFileUnits)/2 + maxPopFileUnits
+		effectivePop = min(popFileUnits-maxPopFileUnits, 2*maxPopFileUnits)/2 + maxPopFileUnits
 	}
 
 	var resources int
@@ -227,7 +228,8 @@ func (gs *GameStore) PctPlanetDesirability(planet *PlanetEntity, player *PlayerE
 
 	var pctPos int64
 	var pctNeg int64
-	var pctMod int64 = 100
+	const perfect = 10_000
+	pctMod := int64(perfect)
 
 	for i := 0; i < 3; i++ {
 		planetValue := planetValues[i]
@@ -289,8 +291,8 @@ func (gs *GameStore) PctPlanetDesirability(planet *PlanetEntity, player *PlayerE
 	}
 
 	// Habitable: return positive percentage
-	// result = sqrt(pctPos / 3) * pctMod / 100
-	result := int(math.Sqrt(float64(pctPos)/3.0)) * int(pctMod) / 100
+	// result = (sqrt(pctPos / 3) + 0.9) * pctMod, the same as in the race editor
+	result := int(math.Sqrt(float64(pctPos)/3.0)+0.9) * int(pctMod) / perfect
 	return result
 }
 
