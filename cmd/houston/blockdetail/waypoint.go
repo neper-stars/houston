@@ -58,7 +58,7 @@ func FormatWaypointDelete(block blocks.Block, index int) string {
 
 	var fields []string
 
-	if len(d) < 3 {
+	if len(d) < 4 {
 		fields = append(fields, "(block too short)")
 		fieldsSection := FormatFieldsSection(fields, width)
 		return BuildOutput(header, hexSection, fieldsSection)
@@ -69,10 +69,10 @@ func FormatWaypointDelete(block blocks.Block, index int) string {
 		fmt.Sprintf("0x%02X%02X", d[1], d[0]),
 		fmt.Sprintf("(d[0] + (d[1]&0x01)<<8) = %d -> Fleet #%d", wdb.FleetNumber, wdb.FleetNumber+1)))
 
-	// Byte 2: Waypoint number
-	fields = append(fields, FormatFieldRaw(0x02, 0x02, "WaypointNumber",
-		fmt.Sprintf("0x%02X", d[2]),
-		fmt.Sprintf("%d", wdb.WaypointNumber)))
+	// Bytes 2-3: Waypoint number
+	fields = append(fields, FormatFieldRaw(0x02, 0x03, "WaypointNumber",
+		fmt.Sprintf("0x%02X%02X", d[3], d[2]),
+		fmt.Sprintf("uint16 LE = %d", wdb.WaypointNumber)))
 
 	fieldsSection := FormatFieldsSection(fields, width)
 	return BuildOutput(header, hexSection, fieldsSection)
@@ -134,10 +134,10 @@ func formatWaypointChangeTaskCommon(wctb *blocks.WaypointChangeTaskBlock, block 
 		fmt.Sprintf("0x%02X%02X", d[7], d[6]),
 		fmt.Sprintf("uint16 LE = %d", wctb.Y)))
 
-	// Bytes 8-9: Target (9 bits)
+	// Bytes 8-9: Target (fleet ID or object ID)
 	fields = append(fields, FormatFieldRaw(0x08, 0x09, "Target",
 		fmt.Sprintf("0x%02X%02X", d[9], d[8]),
-		fmt.Sprintf("(d[0] + (d[1]&0x01)<<8) = %d", wctb.Target)))
+		fmt.Sprintf("= %d (owner %d if a fleet)", wctb.Target, wctb.TargetOwner)))
 
 	// Byte 10: Warp (upper nibble) | WaypointTask (lower nibble)
 	fields = append(fields, FormatFieldRaw(0x0A, 0x0A, "Warp/Task",
@@ -161,10 +161,13 @@ func formatWaypointChangeTaskCommon(wctb *blocks.WaypointChangeTaskBlock, block 
 
 	// Task-specific data
 	switch {
-	case wctb.WaypointTask == blocks.WaypointTaskTransport && len(d) >= 22:
+	case wctb.WaypointTask == blocks.WaypointTaskTransport && len(d) > 12:
 		fields = append(fields, "")
 		fields = append(fields, "── Transport Orders ──")
-		formatTransportOrders(&fields, d, 12, wctb.TransportOrders[:])
+		// The game drops the bytes after the last order: show them as zeros
+		padded := make([]byte, 12+2*blocks.TransportCargoTypeCount)
+		copy(padded, d)
+		formatTransportOrders(&fields, padded, 12, wctb.TransportOrders[:])
 	case wctb.WaypointTask == blocks.WaypointTaskPatrol && len(d) >= 15:
 		fields = append(fields, "")
 		fields = append(fields, "── Patrol Data ──")

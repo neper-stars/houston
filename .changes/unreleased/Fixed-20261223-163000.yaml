@@ -1,0 +1,3 @@
+kind: Fixed
+body: Fleet and waypoint orders are encoded like the game does (fleet owner, object IDs above 511, size of the task data, waypoint deletion, fleet renaming)
+time: 2026-12-23T16:30:00.000000000+01:00

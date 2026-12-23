@@ -938,6 +938,7 @@ type SetFleetBattlePlanBlock struct {
 	GenericBlock
 
 	FleetNumber     int // Fleet number (0-indexed, display is +1)
+	FleetOwner      int // Player index of the fleet's owner
 	BattlePlanIndex int // Battle plan index (0=Default, 1-4=custom plans)
 }
 
@@ -954,8 +955,7 @@ func (sfbp *SetFleetBattlePlanBlock) decode() {
 		return
 	}
 
-	// Fleet number is 9 bits (like other fleet blocks)
-	sfbp.FleetNumber = int(data[0]&0xFF) + (int(data[1]&0x01) << 8)
+	sfbp.FleetNumber, sfbp.FleetOwner = readFleetID(data, 0)
 	// Battle plan index
 	sfbp.BattlePlanIndex = int(data[2]&0xFF) + (int(data[3]) << 8)
 }
@@ -963,8 +963,7 @@ func (sfbp *SetFleetBattlePlanBlock) decode() {
 // Encode returns the raw block data bytes (without the 2-byte block header).
 func (sfbp *SetFleetBattlePlanBlock) Encode() []byte {
 	data := make([]byte, 4)
-	data[0] = byte(sfbp.FleetNumber & 0xFF)
-	data[1] = byte((sfbp.FleetNumber >> 8) & 0x01)
+	writeFleetID(data, 0, sfbp.FleetNumber, sfbp.FleetOwner)
 	data[2] = byte(sfbp.BattlePlanIndex & 0xFF)
 	data[3] = byte((sfbp.BattlePlanIndex >> 8) & 0xFF)
 	return data

@@ -2,6 +2,12 @@
 
 X files (.x1 through .x16) contain player orders submitted for turn generation. These blocks encode commands like research changes, fleet orders, diplomatic changes, etc.
 
+## Fleet IDs
+
+Fleet IDs in order blocks are 16-bit little-endian values: bits 0-8 are the fleet number,
+bits 9-12 the player index of the owner. Fleet 2 of player 1 (the second player) is
+`02 02`. Orders of any other player than the first one are wrong without the owner.
+
 ## ResearchChangeBlock (Type 34) - 2 bytes
 
 ```
@@ -134,8 +140,8 @@ Example from test data:
 FF FF UU UU LL [encoded name...]
 └───┘ └───┘ │  └───────────────── Stars! encoded string (LL bytes)
   │     │   └──────────────────── Name length
-  │     └──────────────────────── Unknown (often 0x0002)
-  └────────────────────────────── Fleet number (16-bit LE)
+  │     └──────────────────────── Object type (2 = fleet)
+  └────────────────────────────── Fleet ID (16-bit LE)
 ```
 
 This order renames a fleet from its default name to a custom name.
@@ -145,7 +151,7 @@ This order renames a fleet from its default name to a custom name.
 **Example from test data:**
 - `00 00 02 00 06 C2 D5 7D EA AE 2F` → Fleet 0 renamed to "Scoutty"
   - Fleet number: 0
-  - Unknown: 2
+  - Object type: 2
   - Name length: 6 (but encodes to 7-char "Scoutty" due to compression)
   - Encoded name: `C2 D5 7D EA AE 2F`
 

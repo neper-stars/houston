@@ -317,11 +317,13 @@ func PatrolRangeName(value int) string {
 type WaypointChangeTaskBlock struct {
 	GenericBlock
 
-	FleetNumber   int  // Fleet ID (9 bits)
+	FleetNumber   int  // Fleet number (9 bits)
+	FleetOwner    int  // Player index of the fleet's owner
 	WaypointIndex int  // Waypoint index (uint16 LE from bytes 2-3, 0 for immediate move)
 	X             int  // X coordinate
 	Y             int  // Y coordinate
-	Target        int  // Target ID (fleet/planet number)
+	Target        int  // Fleet number if TargetType is a fleet, else object ID (16 bits)
+	TargetOwner   int  // Player index of the target's owner if TargetType is a fleet
 	Warp          int  // Warp factor
 	WaypointTask  int  // Task type
 	ValidTask     bool // fValidTask flag (bit 12 of flags word) - indicates task is valid
@@ -355,11 +357,15 @@ func (wctb *WaypointChangeTaskBlock) decode() {
 		return
 	}
 
-	wctb.FleetNumber = int(data[0]&0xFF) + (int(data[1]&0x01) << 8)
+	wctb.FleetNumber, wctb.FleetOwner = readFleetID(data, 0)
 	wctb.WaypointIndex = int(encoding.Read16(data, 2)) // uint16 LE
 	wctb.X = int(encoding.Read16(data, 4))
 	wctb.Y = int(encoding.Read16(data, 6))
-	wctb.Target = int(data[8]&0xFF) + (int(data[9]&0x01) << 8)
+	if data[11]&0x0F == WaypointTargetFleet {
+		wctb.Target, wctb.TargetOwner = readFleetID(data, 8)
+	} else {
+		wctb.Target = int(encoding.Read16(data, 8))
+	}
 	wctb.Warp = int(data[10]&0xFF) >> 4      // Upper nibble
 	wctb.WaypointTask = int(data[10] & 0x0F) // Lower nibble
 
@@ -398,24 +404,11 @@ func (wctb *WaypointChangeTaskBlock) decode() {
 
 // Encode returns the raw block data bytes (without the 2-byte block header).
 func (wctb *WaypointChangeTaskBlock) Encode() []byte {
-	// Determine size based on task type
-	var size int
-	switch {
-	case wctb.WaypointTask == WaypointTaskTransport:
-		size = 22 // 12 base + 10 for transport orders (5 types × 2 bytes)
-	case wctb.WaypointTask == WaypointTaskPatrol:
-		size = 15 // 12 base + 1 sub-task + 2 for patrol range
-	case wctb.SubTaskIndex > 0:
-		size = 13 // 12 base + 1 sub-task index
-	default:
-		size = 12
-	}
+	const baseSize = 12
+	data := make([]byte, baseSize+2*TransportCargoTypeCount)
 
-	data := make([]byte, size)
-
-	// Bytes 0-1: Fleet number (9 bits)
-	data[0] = byte(wctb.FleetNumber & 0xFF)
-	data[1] = byte((wctb.FleetNumber >> 8) & 0x01)
+	// Bytes 0-1: Fleet ID
+	writeFleetID(data, 0, wctb.FleetNumber, wctb.FleetOwner)
 
 	// Bytes 2-3: Waypoint index (uint16 LE)
 	encoding.Write16(data, 2, uint16(wctb.WaypointIndex))
@@ -426,9 +419,12 @@ func (wctb *WaypointChangeTaskBlock) Encode() []byte {
 	// Bytes 6-7: Y coordinate
 	encoding.Write16(data, 6, uint16(wctb.Y))
 
-	// Bytes 8-9: Target (9 bits)
-	data[8] = byte(wctb.Target & 0xFF)
-	data[9] = byte((wctb.Target >> 8) & 0x01)
+	// Bytes 8-9: Target
+	if wctb.TargetType == WaypointTargetFleet {
+		writeFleetID(data, 8, wctb.Target, wctb.TargetOwner)
+	} else {
+		encoding.Write16(data, 8, uint16(wctb.Target))
+	}
 
 	// Byte 10: Warp (upper nibble) | WaypointTask (lower nibble)
 	data[10] = byte((wctb.Warp&0x0F)<<4) | byte(wctb.WaypointTask&0x0F)
@@ -443,23 +439,27 @@ func (wctb *WaypointChangeTaskBlock) Encode() []byte {
 	}
 
 	// Encode task-specific data
-	switch {
-	case wctb.WaypointTask == WaypointTaskTransport && size >= 22:
+	switch wctb.WaypointTask {
+	case WaypointTaskTransport:
 		// Transport orders: 2 bytes per cargo type (5 types)
 		for i := 0; i < TransportCargoTypeCount; i++ {
-			offset := 12 + (i * 2)
+			offset := baseSize + (i * 2)
 			data[offset] = byte(wctb.TransportOrders[i].Value)
 			data[offset+1] = byte((wctb.TransportOrders[i].Action & 0x0F) << 4)
 		}
-	case wctb.WaypointTask == WaypointTaskPatrol && size >= 15:
+	case WaypointTaskPatrol:
 		data[12] = byte(wctb.SubTaskIndex)
-		data[13] = 0
 		data[14] = byte(wctb.PatrolRange)
-	case size >= 13:
+	default:
 		data[12] = byte(wctb.SubTaskIndex)
 	}
 
-	return data
+	// Like the game, drop the task data after the last non-zero byte
+	size := len(data)
+	for size > baseSize && data[size-1] == 0 {
+		size--
+	}
+	return data[:size]
 }
 
 // UsesStargate returns true if this waypoint uses stargate travel
@@ -492,8 +492,9 @@ func (wab *WaypointAddBlock) Encode() []byte {
 type WaypointDeleteBlock struct {
 	GenericBlock
 
-	FleetNumber    int // Fleet ID (9 bits)
-	WaypointNumber int // Waypoint index to delete
+	FleetNumber    int // Fleet number (9 bits)
+	FleetOwner     int // Player index of the fleet's owner
+	WaypointNumber int // Waypoint index to delete (uint16 LE)
 }
 
 // NewWaypointDeleteBlock creates a WaypointDeleteBlock from a GenericBlock
@@ -507,20 +508,19 @@ func NewWaypointDeleteBlock(b GenericBlock) *WaypointDeleteBlock {
 
 func (wdb *WaypointDeleteBlock) decode() {
 	data := wdb.Decrypted
-	if len(data) < 3 {
+	if len(data) < 4 {
 		return
 	}
 
-	wdb.FleetNumber = int(data[0]&0xFF) + (int(data[1]&0x01) << 8)
-	wdb.WaypointNumber = int(data[2] & 0xFF)
+	wdb.FleetNumber, wdb.FleetOwner = readFleetID(data, 0)
+	wdb.WaypointNumber = int(encoding.Read16(data, 2))
 }
 
 // Encode returns the raw block data bytes (without the 2-byte block header).
 func (wdb *WaypointDeleteBlock) Encode() []byte {
-	data := make([]byte, 3)
-	data[0] = byte(wdb.FleetNumber & 0xFF)
-	data[1] = byte((wdb.FleetNumber >> 8) & 0x01)
-	data[2] = byte(wdb.WaypointNumber)
+	data := make([]byte, 4)
+	writeFleetID(data, 0, wdb.FleetNumber, wdb.FleetOwner)
+	encoding.Write16(data, 2, uint16(wdb.WaypointNumber))
 	return data
 }
 

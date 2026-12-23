@@ -342,6 +342,7 @@ type WaypointRepeatOrdersBlock struct {
 	GenericBlock
 
 	FleetNumber        int  // Fleet number (0-indexed, display is +1)
+	FleetOwner         int  // Player index of the fleet's owner
 	EnableRepeat       bool // Enable repeat orders flag (bit 0 of byte 2)
 	RepeatFromWaypoint int  // Waypoint index where repeat loop starts (bits 1-7 of byte 2, 0-127)
 }
@@ -359,8 +360,8 @@ func (wrob *WaypointRepeatOrdersBlock) decode() {
 		return
 	}
 
-	// Bytes 0-1: Fleet number (9 bits)
-	wrob.FleetNumber = int(data[0]&0xFF) + (int(data[1]&0x01) << 8)
+	// Bytes 0-1: Fleet ID
+	wrob.FleetNumber, wrob.FleetOwner = readFleetID(data, 0)
 
 	// Byte 2: Packed byte - bit 0 = EnableRepeat, bits 1-7 = RepeatFromWaypoint
 	wrob.EnableRepeat = (data[2] & 0x01) != 0
@@ -371,9 +372,8 @@ func (wrob *WaypointRepeatOrdersBlock) decode() {
 func (wrob *WaypointRepeatOrdersBlock) Encode() []byte {
 	data := make([]byte, 4)
 
-	// Bytes 0-1: Fleet number (9 bits)
-	data[0] = byte(wrob.FleetNumber & 0xFF)
-	data[1] = byte((wrob.FleetNumber >> 8) & 0x01)
+	// Bytes 0-1: Fleet ID
+	writeFleetID(data, 0, wrob.FleetNumber, wrob.FleetOwner)
 
 	// Byte 2: Packed byte - bit 0 = EnableRepeat, bits 1-7 = RepeatFromWaypoint
 	byte2 := byte((wrob.RepeatFromWaypoint & 0x7F) << 1)

@@ -249,11 +249,24 @@ func NewFleetBlock(b GenericBlock) *FleetBlock {
 	return fb
 }
 
+// readFleetID reads a fleet ID: the fleet number in bits 0-8, the player index
+// of its owner in bits 9-12.
+func readFleetID(data []byte, offset int) (number, owner int) {
+	id := int(encoding.Read16(data, offset))
+	return id & 0x1FF, (id >> 9) & 0x0F
+}
+
+// writeFleetID writes a fleet ID in the format of readFleetID.
+func writeFleetID(data []byte, offset, number, owner int) {
+	encoding.Write16(data, offset, uint16(number&0x1FF|(owner&0x0F)<<9))
+}
+
 // FleetSplitBlock represents a fleet split operation (Type 24)
 type FleetSplitBlock struct {
 	GenericBlock
 
 	FleetNumber int // The fleet being split (9 bits)
+	FleetOwner  int // Player index of the fleet's owner
 }
 
 // NewFleetSplitBlock creates a FleetSplitBlock from a GenericBlock
@@ -271,7 +284,7 @@ func (fsb *FleetSplitBlock) decode() {
 		return
 	}
 
-	fsb.FleetNumber = int(data[0]&0xFF) + (int(data[1]&0x01) << 8)
+	fsb.FleetNumber, fsb.FleetOwner = readFleetID(data, 0)
 }
 
 // FleetsMergeBlock represents a fleet merge operation (Type 37)
@@ -279,6 +292,7 @@ type FleetsMergeBlock struct {
 	GenericBlock
 
 	FleetNumber   int   // The target fleet (9 bits)
+	FleetOwner    int   // Player index of the owner of all these fleets
 	FleetsToMerge []int // List of fleet numbers to merge into target
 }
 
@@ -297,11 +311,11 @@ func (fmb *FleetsMergeBlock) decode() {
 		return
 	}
 
-	fmb.FleetNumber = int(data[0]&0xFF) + (int(data[1]&0x01) << 8)
+	fmb.FleetNumber, fmb.FleetOwner = readFleetID(data, 0)
 
 	// Remaining bytes are fleet numbers to merge (2 bytes each)
 	for i := 2; i+1 < len(data); i += 2 {
-		mergeFleet := int(data[i]&0xFF) + (int(data[i+1]&0x01) << 8)
+		mergeFleet, _ := readFleetID(data, i)
 		fmb.FleetsToMerge = append(fmb.FleetsToMerge, mergeFleet)
 	}
 }
@@ -442,7 +456,7 @@ func (b *RenameFleetBlock) decode() {
 	// Bytes 0-1: Fleet number (16-bit)
 	b.FleetNumber = int(encoding.Read16(data, 0))
 
-	// Bytes 2-3: Unknown (typically matches fleet number)
+	// Bytes 2-3: Type of the renamed object (always 2, a fleet)
 	// Bytes 4+: Encoded name (Stars! string format)
 	if len(data) > 4 {
 		name, err := encoding.DecodeStarsString(data[4:])
@@ -455,21 +469,16 @@ func (b *RenameFleetBlock) decode() {
 // Encode returns the raw block data bytes for FleetSplitBlock.
 func (fsb *FleetSplitBlock) Encode() []byte {
 	data := make([]byte, 2)
-	data[0] = byte(fsb.FleetNumber & 0xFF)
-	data[1] = byte((fsb.FleetNumber >> 8) & 0x01)
+	writeFleetID(data, 0, fsb.FleetNumber, fsb.FleetOwner)
 	return data
 }
 
 // Encode returns the raw block data bytes for FleetsMergeBlock.
 func (fmb *FleetsMergeBlock) Encode() []byte {
 	data := make([]byte, 2+len(fmb.FleetsToMerge)*2)
-	data[0] = byte(fmb.FleetNumber & 0xFF)
-	data[1] = byte((fmb.FleetNumber >> 8) & 0x01)
-
+	writeFleetID(data, 0, fmb.FleetNumber, fmb.FleetOwner)
 	for i, fleet := range fmb.FleetsToMerge {
-		offset := 2 + i*2
-		data[offset] = byte(fleet & 0xFF)
-		data[offset+1] = byte((fleet >> 8) & 0x01)
+		writeFleetID(data, 2+i*2, fleet, fmb.FleetOwner)
 	}
 	return data
 }
@@ -498,7 +507,7 @@ func (b *RenameFleetBlock) Encode() []byte {
 	data := make([]byte, 4+len(encodedName))
 
 	encoding.Write16(data, 0, uint16(b.FleetNumber))
-	encoding.Write16(data, 2, uint16(b.FleetNumber)) // Unknown field, typically matches fleet number
+	encoding.Write16(data, 2, WaypointTargetFleet) // Type of the renamed object
 	copy(data[4:], encodedName)
 
 	return data
