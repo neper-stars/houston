@@ -894,9 +894,9 @@ func (gs *GameStore) AllPlayers() []*PlayerEntity {
 	return gs.Players.All()
 }
 
-// Object returns an object by owner and number.
-func (gs *GameStore) Object(owner, number int) (*ObjectEntity, bool) {
-	return gs.Objects.GetByOwnerAndNumber(EntityTypeObject, owner, number)
+// Object returns an object by type (ObjectType* constants), owner and number.
+func (gs *GameStore) Object(objectType, owner, number int) (*ObjectEntity, bool) {
+	return gs.Objects.Get(EntityKey{Type: EntityTypeObject, ObjectType: objectType, Owner: owner, Number: number})
 }
 
 // ObjectsByOwner returns all objects owned by a player.

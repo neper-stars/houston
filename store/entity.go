@@ -51,6 +51,11 @@ type EntityKey struct {
 	Type   EntityType
 	Owner  int // Player index (0-15), -1 for unowned (e.g., planets)
 	Number int // Entity number within owner/type
+
+	// ObjectType is the kind of a map object (ObjectType* constants), 0 for other
+	// entities. Each kind of object has its own numbers: a player can have both a
+	// minefield 0 and a packet 0.
+	ObjectType int
 }
 
 // EntityMeta contains common metadata for all entities.

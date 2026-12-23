@@ -135,9 +135,10 @@ func newObjectEntityFromBlock(ob *blocks.ObjectBlock, source *FileSource) *Objec
 	entity := &ObjectEntity{
 		meta: EntityMeta{
 			Key: EntityKey{
-				Type:   EntityTypeObject,
-				Owner:  ob.Owner,
-				Number: ob.Number,
+				Type:       EntityTypeObject,
+				Owner:      ob.Owner,
+				Number:     ob.Number,
+				ObjectType: ob.ObjectType,
 			},
 			BestSource: source,
 			Quality:    QualityFull,
