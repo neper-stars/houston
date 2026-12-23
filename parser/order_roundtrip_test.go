@@ -72,6 +72,8 @@ func encodeOrder(b blocks.Block) ([]byte, bool) {
 		return o.Encode(), true
 	case blocks.RenameFleetBlock:
 		return o.Encode(), true
+	case blocks.PlayersRelationChangeBlock:
+		return o.Encode(), true
 	case blocks.DesignChangeBlock:
 		data := o.Encode()
 		if !o.IsDelete {

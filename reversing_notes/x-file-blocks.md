@@ -105,26 +105,28 @@ Flags byte (byte 2):
 | 7 (0x80) | Contribute only leftover resources to research |
 | 0-6      | TBD                                            |
 
-## PlayersRelationChangeBlock (Type 38) - 2 bytes
+## PlayersRelationChangeBlock (Type 38) - 1 byte per player
 
 ```
-RR PP
-│  └── Target player index (0-15)
-└───── Relation type
+R0 R1 R2 ...
+│  │  └── Relation to player 2
+│  └───── Relation to player 1
+└──────── Relation to player 0
 ```
 
-**Relation types:**
+**Relation types** (same values as in the player block):
 | Value | Relation |
 |-------|----------|
-| 0     | Friend   |
-| 1     | Neutral  |
+| 0     | Neutral  |
+| 1     | Friend   |
 | 2     | Enemy    |
 
-This order sets the diplomatic relation with another player. Diplomatic relations are one-way: Player A can consider Player B a friend while Player B considers Player A an enemy.
+This order sets the diplomatic relations with all players at once. The byte of the player giving the order is 0. Diplomatic relations are one-way: Player A can consider Player B a friend while Player B considers Player A an enemy.
 
-**Example from test data:**
-- `00 01` → Set player 1 (Halflings) as Friend
-- `02 00` → Set player 0 (Hobbits) as Enemy
+**Examples from test data:**
+- `00 01` → Player 0 sets player 1 (Halflings) as Friend
+- `02 00` → Player 1 sets player 0 (Hobbits) as Enemy
+- `01 02 00` → Player 2 sets player 0 as Friend and player 1 as Enemy
 
 ## SetFleetBattlePlanBlock (Type 42) - 4 bytes
 

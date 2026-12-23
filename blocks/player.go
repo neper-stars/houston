@@ -554,7 +554,7 @@ func NewPlayerBlock(b GenericBlock) (*PlayerBlock, error) {
 	return p, nil
 }
 
-// Stored relation values in M files (different from order file encoding)
+// Stored relation values in M files (order files use the same)
 const (
 	StoredRelationNeutral = 0
 	StoredRelationFriend  = 1

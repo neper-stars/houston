@@ -165,22 +165,20 @@ func (cpb *ChangePasswordBlock) HasPassword() bool {
 
 // Diplomatic relation types
 const (
-	RelationFriend  = 0
-	RelationNeutral = 1
-	RelationEnemy   = 2
+	RelationNeutral = StoredRelationNeutral
+	RelationFriend  = StoredRelationFriend
+	RelationEnemy   = StoredRelationEnemy
 )
 
 // PlayersRelationChangeBlock represents diplomatic relation changes (Type 38)
 //
-// Format (2 bytes):
-//
-//	Byte 0: Relation type (0=Friend, 1=Neutral, 2=Enemy)
-//	Byte 1: Target player index (0-15)
+// It has one byte per player of the game, in order: the relation of the player
+// giving the order to this player (0=Neutral, 1=Friend, 2=Enemy). The byte of the
+// player giving the order is 0.
 type PlayersRelationChangeBlock struct {
 	GenericBlock
 
-	Relation     int // Diplomatic relation: 0=Friend, 1=Neutral, 2=Enemy
-	TargetPlayer int // Target player index (0-15)
+	Relations []int // Relation to each player: 0=Neutral, 1=Friend, 2=Enemy
 }
 
 // NewPlayersRelationChangeBlock creates a PlayersRelationChangeBlock from a GenericBlock
@@ -191,33 +189,17 @@ func NewPlayersRelationChangeBlock(b GenericBlock) *PlayersRelationChangeBlock {
 }
 
 func (prc *PlayersRelationChangeBlock) decode() {
-	data := prc.Decrypted
-	if len(data) < 2 {
-		return
+	prc.Relations = make([]int, len(prc.Decrypted))
+	for i, relation := range prc.Decrypted {
+		prc.Relations[i] = int(relation)
 	}
-
-	prc.Relation = int(data[0])
-	prc.TargetPlayer = int(data[1])
 }
 
 // Encode returns the raw block data bytes (without the 2-byte block header).
 func (prc *PlayersRelationChangeBlock) Encode() []byte {
-	data := make([]byte, 2)
-	data[0] = byte(prc.Relation)
-	data[1] = byte(prc.TargetPlayer)
-	return data
-}
-
-// RelationName returns the human-readable name of the relation
-func (prc *PlayersRelationChangeBlock) RelationName() string {
-	switch prc.Relation {
-	case RelationFriend:
-		return "Friend"
-	case RelationNeutral:
-		return "Neutral"
-	case RelationEnemy:
-		return "Enemy"
-	default:
-		return "Unknown"
+	data := make([]byte, len(prc.Relations))
+	for i, relation := range prc.Relations {
+		data[i] = byte(relation)
 	}
+	return data
 }

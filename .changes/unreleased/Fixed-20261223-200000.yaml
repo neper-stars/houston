@@ -1,0 +1,3 @@
+kind: Fixed
+body: Relation change orders have the relation to every player instead of a single one, and blocks.RelationFriend and RelationNeutral were swapped
+time: 2026-12-23T20:00:00.000000000+01:00

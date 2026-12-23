@@ -27,38 +27,12 @@ func FormatPlayersRelationChange(block blocks.Block, index int) string {
 
 	var fields []string
 
-	if len(d) < 2 {
-		fields = append(fields, "(block too short)")
-		fieldsSection := FormatFieldsSection(fields, width)
-		return BuildOutput(header, hexSection, fieldsSection)
+	// One byte per player (the byte of the player giving the order is 0)
+	for i, relation := range prc.Relations {
+		fields = append(fields, FormatFieldRaw(i, i, fmt.Sprintf("Player %d", i+1),
+			fmt.Sprintf("0x%02X", d[i]),
+			fmt.Sprintf("%d = %s", relation, blocks.GetRelationName(relation))))
 	}
-
-	// Byte 0: Relation type
-	fields = append(fields, FormatFieldRaw(0x00, 0x00, "Relation",
-		fmt.Sprintf("0x%02X", d[0]),
-		fmt.Sprintf("%d = %s", prc.Relation, prc.RelationName())))
-
-	// Byte 1: Target player
-	fields = append(fields, FormatFieldRaw(0x01, 0x01, "TargetPlayer",
-		fmt.Sprintf("0x%02X", d[1]),
-		fmt.Sprintf("%d -> Player %d", prc.TargetPlayer, prc.TargetPlayer+1)))
-
-	// Additional bytes if present
-	if len(d) > 2 {
-		fields = append(fields, "")
-		fields = append(fields, "── Additional Data ──")
-		for i := 2; i < len(d); i++ {
-			fields = append(fields, FormatFieldRaw(i, i, fmt.Sprintf("Byte%d", i),
-				fmt.Sprintf("0x%02X", d[i]),
-				"TBD"))
-		}
-	}
-
-	// Summary
-	fields = append(fields, "")
-	fields = append(fields, "── Summary ──")
-	fields = append(fields, fmt.Sprintf("  Set relation with Player %d to: %s",
-		prc.TargetPlayer+1, prc.RelationName()))
 
 	fieldsSection := FormatFieldsSection(fields, width)
 	return BuildOutput(header, hexSection, fieldsSection)

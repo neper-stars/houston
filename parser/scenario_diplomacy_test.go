@@ -12,49 +12,31 @@ import (
 )
 
 func TestScenarioDiplomacy(t *testing.T) {
-	t.Run("Side1_HobbitSetsFriend", func(t *testing.T) {
-		// Hobbits (player 0) set Halflings (player 1) as Friend
-		data, err := os.ReadFile("../testdata/scenario-diplomacy/1/side1/game.x1")
-		require.NoError(t, err)
+	const neutral, friend, enemy = blocks.RelationNeutral, blocks.RelationFriend, blocks.RelationEnemy
+	// The players are Hobbits (0), Halflings (1) and Orcs (2)
+	for file, expected := range map[string][]int{
+		"scenario-diplomacy/1/side1/game.x1":      {neutral, friend},
+		"scenario-diplomacy/1/side2/game.x2":      {enemy, neutral},
+		"scenario-diplomacy-3way/1/side1/game.x1": {neutral, friend, neutral},
+		"scenario-diplomacy-3way/1/side2/game.x2": {neutral, neutral, enemy},
+		"scenario-diplomacy-3way/1/side3/game.x3": {friend, enemy, neutral},
+	} {
+		t.Run(file, func(t *testing.T) {
+			data, err := os.ReadFile("../testdata/" + file)
+			require.NoError(t, err)
+			blockList, err := parser.FileData(data).BlockList()
+			require.NoError(t, err)
 
-		fd := parser.FileData(data)
-		blockList, err := fd.BlockList()
-		require.NoError(t, err)
-
-		var found bool
-		for _, block := range blockList {
-			if prc, ok := block.(blocks.PlayersRelationChangeBlock); ok {
-				found = true
-				assert.Equal(t, blocks.RelationFriend, prc.Relation, "relation should be Friend")
-				assert.Equal(t, 1, prc.TargetPlayer, "target player should be 1 (Halflings)")
-				assert.Equal(t, "Friend", prc.RelationName())
-				break
+			found := false
+			for _, block := range blockList {
+				if prc, ok := block.(blocks.PlayersRelationChangeBlock); ok {
+					found = true
+					assert.Equal(t, expected, prc.Relations)
+				}
 			}
-		}
-		require.True(t, found, "should find PlayersRelationChangeBlock")
-	})
-
-	t.Run("Side2_HalflingSetsEnemy", func(t *testing.T) {
-		// Halflings (player 1) set Hobbits (player 0) as Enemy
-		data, err := os.ReadFile("../testdata/scenario-diplomacy/1/side2/game.x2")
-		require.NoError(t, err)
-
-		fd := parser.FileData(data)
-		blockList, err := fd.BlockList()
-		require.NoError(t, err)
-
-		var found bool
-		for _, block := range blockList {
-			if prc, ok := block.(blocks.PlayersRelationChangeBlock); ok {
-				found = true
-				assert.Equal(t, blocks.RelationEnemy, prc.Relation, "relation should be Enemy")
-				assert.Equal(t, 0, prc.TargetPlayer, "target player should be 0 (Hobbits)")
-				assert.Equal(t, "Enemy", prc.RelationName())
-				break
-			}
-		}
-		require.True(t, found, "should find PlayersRelationChangeBlock")
-	})
+			require.True(t, found, "should find PlayersRelationChangeBlock")
+		})
+	}
 }
 
 // TestScenarioDiplomacy3Way tests reading stored relations from M files
