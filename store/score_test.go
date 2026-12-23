@@ -48,8 +48,8 @@ func TestCalculateScore_ScenarioHistory(t *testing.T) {
 	assert.Equal(t, 3, sc.StarbaseScore, "Starbase score should be 3")
 
 	// Ship score: unarmedCapped=min(5,1)=1, escortCapped=min(2,1)=1
-	// shipScore = 1/2 + 1 + 0 = 0 + 1 = 1
-	assert.Equal(t, 1, sc.ShipScore, "Ship score should be 1")
+	// shipScore = 1/2 + 1*2 + 0 = 0 + 2 = 2
+	assert.Equal(t, 2, sc.ShipScore, "Ship score should be 2")
 
 	// Final score should be 29
 	assert.Equal(t, 29, sc.Score, "Total score should be 29")
@@ -82,8 +82,8 @@ func TestCalculateScore_ScenarioMinefield(t *testing.T) {
 	assert.Equal(t, 0, sc.EscortShips, "Escort ships should be 0")
 	assert.Equal(t, 0, sc.CapitalShips, "Capital ships should be 0")
 
-	// Tech score: 19
-	assert.Equal(t, 19, sc.TechScore, "Tech score should be 19")
+	// Tech levels [3,3,4,3,3,3]: 5 fields × 3 points + level 4 worth 5 points
+	assert.Equal(t, 20, sc.TechScore, "Tech score should be 20")
 
 	// Resource score: 55/30 = 1
 	assert.Equal(t, 1, sc.ResourceScore, "Resource score should be 1")
@@ -125,9 +125,8 @@ func TestCalculateScore_ScenarioSingleplayer(t *testing.T) {
 	assert.Equal(t, 2, sc.EscortShips, "Escort ships should be 2")
 	assert.Equal(t, 0, sc.CapitalShips, "Capital ships should be 0")
 
-	// Tech score: 197 (tiered formula with +1 bonus for having tech >= 10)
-	// Raw sum is 76, but tiered formula with bonus gives 196+1=197
-	assert.Equal(t, 197, sc.TechScore, "Tech score should be 197")
+	// Tech score: raw sum is 76, the tiered formula gives 196
+	assert.Equal(t, 196, sc.TechScore, "Tech score should be 196")
 
 	// Resources should be around 17000 (displayed as "17k")
 	// Allow some tolerance since "17k" could mean 17000-17999
@@ -146,8 +145,8 @@ func TestCalculateScore_ScenarioSingleplayer(t *testing.T) {
 
 // TestTechLevelScore tests the tech level scoring tiers.
 func TestTechLevelScore(t *testing.T) {
-	// Tech level 0-4: level points (raw value)
-	// Tech level 5-6: level×2 - 4 = 6, 8
+	// Tech level 0-3: level points (raw value)
+	// Tech level 4-6: level×2 - 3 = 5, 7, 9
 	// Tech level 7-9: level×3 - 9 = 12, 15, 18
 	// Tech level 10+: level×4 - 18 = 22, 26, 30, ...
 
@@ -159,9 +158,9 @@ func TestTechLevelScore(t *testing.T) {
 		{1, 1},
 		{2, 2},
 		{3, 3},
-		{4, 4},   // raw level value (tier at 4, not 3)
-		{5, 6},   // 5×2 - 4 = 6
-		{6, 8},   // 6×2 - 4 = 8
+		{4, 5},   // 4×2 - 3 = 5
+		{5, 7},   // 5×2 - 3 = 7
+		{6, 9},   // 6×2 - 3 = 9
 		{7, 12},  // 7×3 - 9 = 12
 		{8, 15},  // 8×3 - 9 = 15
 		{9, 18},  // 9×3 - 9 = 18
@@ -172,25 +171,10 @@ func TestTechLevelScore(t *testing.T) {
 
 	for _, tc := range testCases {
 		t.Run("level "+string(rune('0'+tc.level)), func(t *testing.T) {
-			score := techLevelScore(tc.level)
+			score := store.TechLevelScore(tc.level)
 			assert.Equal(t, tc.expected, score, "Tech level %d should give %d points", tc.level, tc.expected)
 		})
 	}
-}
-
-// techLevelScore mirrors the internal function for testing.
-// Uses tier boundaries at 4, 6, 9.
-func techLevelScore(level int) int {
-	if level <= 4 {
-		return level
-	}
-	if level <= 6 {
-		return level*2 - 4
-	}
-	if level <= 9 {
-		return level*3 - 9
-	}
-	return level*4 - 18
 }
 
 // TestShipScoreCalculation tests the ship score calculation formula.
@@ -205,12 +189,12 @@ func TestShipScoreCalculation(t *testing.T) {
 	}{
 		{"no ships", 0, 0, 0, 1, 0},
 		{"unarmed only capped", 5, 0, 0, 1, 0},         // min(5,1)/2 = 0
-		{"escort only capped", 0, 2, 0, 1, 1},          // min(2,1) = 1
-		{"mixed capped", 5, 2, 0, 1, 1},                // 0 + 1 = 1
-		{"capital ship", 0, 0, 1, 1, 0},                // (1*1)/(1+1) = 0
-		{"capital ships with planets", 0, 0, 2, 4, 1},  // (4*2)/(4+2) = 1
-		{"many capital ships", 0, 0, 10, 10, 5},        // (10*10)/(10+10) = 5
-		{"all types uncapped", 2, 3, 1, 10, 1 + 3 + 0}, // 2/2 + 3 + (10*1)/(10+1) = 1 + 3 + 0 = 4
+		{"escort only capped", 0, 2, 0, 1, 2},          // min(2,1)*2 = 2
+		{"mixed capped", 5, 2, 0, 1, 2},                // 0 + 2 = 2
+		{"capital ship", 0, 0, 1, 1, 4},                // (8*1*1)/(1+1) = 4
+		{"capital ships with planets", 0, 0, 2, 4, 10}, // (8*4*2)/(4+2) = 10
+		{"many capital ships", 0, 0, 10, 10, 40},       // (8*10*10)/(10+10) = 40
+		{"all types uncapped", 2, 3, 1, 10, 1 + 6 + 7}, // 2/2 + 3*2 + (8*10*1)/(10+1) = 1 + 6 + 7 = 14
 	}
 
 	for _, tc := range testCases {
@@ -233,10 +217,10 @@ func calculateShipScore(unarmed, escort, capital, planetCount int) int {
 		escortCapped = planetCount
 	}
 
-	score := unarmedCapped/2 + escortCapped
+	score := unarmedCapped/2 + escortCapped*2
 
 	if capital > 0 && planetCount > 0 {
-		score += (planetCount * capital) / (planetCount + capital)
+		score += (8 * planetCount * capital) / (planetCount + capital)
 	}
 
 	return score
@@ -455,4 +439,155 @@ func TestPlayerScore_NotAvailable(t *testing.T) {
 	// No files loaded - should return nil
 	score := gs.PlayerScore(0)
 	assert.Nil(t, score, "PlayerScore() should return nil when no data loaded")
+}
+
+// TestCalculateScore_ScenarioScores tests score calculation against all scenario-scores test cases.
+// Each test case verifies that our computed score matches the score stored by the game.
+func TestCalculateScore_ScenarioScores(t *testing.T) {
+	testCases := []struct {
+		name        string
+		file        string
+		playerIndex int
+	}{
+		{"test1", "../testdata/scenario-scores/test1/Game.m1", 0},
+		{"test2", "../testdata/scenario-scores/test2/Game.m1", 0},
+		{"test3", "../testdata/scenario-scores/test3/Game.m1", 0},
+		{"test4", "../testdata/scenario-scores/test4/Game.m1", 0},
+		{"test5", "../testdata/scenario-scores/test5/Game.m1", 0},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := os.ReadFile(tc.file)
+			require.NoError(t, err)
+
+			gs := store.New()
+			err = gs.AddFile(tc.file, data)
+			require.NoError(t, err)
+
+			// Get stored score from the game file
+			storedScore := gs.PlayerScore(tc.playerIndex)
+			require.NotNil(t, storedScore, "Should have stored score for player %d", tc.playerIndex)
+
+			// Calculate score using our formula
+			computed := gs.ComputeScoreFromActualData(tc.playerIndex)
+
+			// Log details for debugging
+			t.Logf("Stored: Score=%d, Planets=%d, Starbases=%d, Unarmed=%d, Escort=%d, Capital=%d, TechLevels=%d, Resources=%d",
+				storedScore.Score, storedScore.Planets, storedScore.Starbases,
+				storedScore.UnarmedShips, storedScore.EscortShips, storedScore.CapitalShips,
+				storedScore.TechLevels, storedScore.Resources)
+			t.Logf("Computed: Score=%d, Planets=%d, Starbases=%d, Unarmed=%d, Escort=%d, Capital=%d, TechScore=%d, Resources=%d",
+				computed.Score, computed.PlanetCount, computed.StarbaseCount,
+				computed.UnarmedShips, computed.EscortShips, computed.CapitalShips,
+				computed.TechScore, computed.TotalResources)
+			t.Logf("Breakdown: PlanetPop=%d + Resource=%d + Starbase=%d + Tech=%d + Ship=%d = %d",
+				computed.PlanetPopScore, computed.ResourceScore, computed.StarbaseScore,
+				computed.TechScore, computed.ShipScore, computed.Score)
+
+			// Log ship details for debugging categorization
+			fleets := gs.FleetsByOwner(tc.playerIndex)
+			for _, fleet := range fleets {
+				designs := fleet.GetDesigns(gs)
+				for _, info := range designs {
+					if info.Design == nil || info.Count <= 0 {
+						continue
+					}
+					power := info.Design.GetCombatPower()
+					t.Logf("  Ship: %s x%d, CombatPower=%d", info.Design.Name, info.Count, power)
+				}
+			}
+
+			// Verify component counts match
+			assert.Equal(t, storedScore.Planets, computed.PlanetCount, "Planet count")
+			assert.Equal(t, storedScore.Starbases, computed.StarbaseCount, "Starbase count")
+			assert.Equal(t, storedScore.UnarmedShips, computed.UnarmedShips, "Unarmed ships")
+			assert.Equal(t, storedScore.EscortShips, computed.EscortShips, "Escort ships")
+			assert.Equal(t, storedScore.CapitalShips, computed.CapitalShips, "Capital ships")
+
+			// Verify final score matches
+			assert.Equal(t, storedScore.Score, computed.Score,
+				"Computed score should match stored score (diff=%d)", storedScore.Score-computed.Score)
+		})
+	}
+}
+
+// TestCompareScoreFormulas compares both score calculation approaches against test data.
+// This helps identify which formula variant matches the game's behavior.
+func TestCompareScoreFormulas(t *testing.T) {
+	testCases := []struct {
+		name        string
+		file        string
+		playerIndex int
+	}{
+		{"test1", "../testdata/scenario-scores/test1/Game.m1", 0},
+		{"test2", "../testdata/scenario-scores/test2/Game.m1", 0},
+		{"test3", "../testdata/scenario-scores/test3/Game.m1", 0},
+		{"test4", "../testdata/scenario-scores/test4/Game.m1", 0},
+		{"test5", "../testdata/scenario-scores/test5/Game.m1", 0},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			data, err := os.ReadFile(tc.file)
+			require.NoError(t, err)
+
+			gs := store.New()
+			err = gs.AddFile(tc.file, data)
+			require.NoError(t, err)
+
+			// Get stored score from the game file
+			storedScore := gs.PlayerScore(tc.playerIndex)
+			require.NotNil(t, storedScore, "Should have stored score for player %d", tc.playerIndex)
+
+			// Calculate using original formula
+			original := gs.ComputeScoreFromActualData(tc.playerIndex)
+
+			// Calculate using alternative formula (weapon-based categorization)
+			alternative := gs.ComputeScoreAlternative(tc.playerIndex)
+
+			// Log comparison
+			t.Logf("Stored: Score=%d, U=%d, E=%d, C=%d",
+				storedScore.Score, storedScore.UnarmedShips, storedScore.EscortShips, storedScore.CapitalShips)
+			t.Logf("Original (power=0 → unarmed): Score=%d, U=%d, E=%d, C=%d (diff=%d)",
+				original.Score, original.UnarmedShips, original.EscortShips, original.CapitalShips,
+				storedScore.Score-original.Score)
+			t.Logf("Alternative (no weapons → unarmed): Score=%d, U=%d, E=%d, C=%d (diff=%d)",
+				alternative.Score, alternative.UnarmedShips, alternative.EscortShips, alternative.CapitalShips,
+				storedScore.Score-alternative.Score)
+
+			// Log ship details
+			fleets := gs.FleetsByOwner(tc.playerIndex)
+			for _, fleet := range fleets {
+				designs := fleet.GetDesigns(gs)
+				for _, info := range designs {
+					if info.Design == nil || info.Count <= 0 {
+						continue
+					}
+					power := info.Design.GetCombatPower()
+					hasWeapons := info.Design.HasWeapons()
+					t.Logf("  Ship: %s x%d, Power=%d, HasWeapons=%v",
+						info.Design.Name, info.Count, power, hasWeapons)
+				}
+			}
+
+			// Report which formula is closer
+			origDiff := abs(storedScore.Score - original.Score)
+			altDiff := abs(storedScore.Score - alternative.Score)
+			if origDiff < altDiff {
+				t.Logf("Original formula is closer (diff=%d vs %d)", origDiff, altDiff)
+			} else if altDiff < origDiff {
+				t.Logf("Alternative formula is closer (diff=%d vs %d)", altDiff, origDiff)
+			} else {
+				t.Logf("Both formulas have same difference (%d)", origDiff)
+			}
+		})
+	}
+}
+
+func abs(x int) int {
+	if x < 0 {
+		return -x
+	}
+	return x
 }

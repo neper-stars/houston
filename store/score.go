@@ -53,15 +53,6 @@ func (gs *GameStore) ComputeScoreFromActualData(playerNumber int) ScoreComponent
 	// 1. Planet Population Score
 	// Decompiled formula: popScore = sum(min(6, (population + 999) / 1000))
 	// where population is in file units (100s of colonists).
-	//
-	// DEVIATION FROM DECOMPILED SOURCE:
-	// Test data consistently shows expected popScore is +1 higher than the formula produces.
-	// Adding a base +1 to match observed game behavior. The source of this discrepancy
-	// is unknown - could be version differences or a different code path for score display.
-	// See reversing_notes/player-block.md "MYSTERY - Off-by-One Discrepancy" for details.
-	if len(ownedPlanets) > 0 {
-		sc.PlanetPopScore = 1 // Base +1 bonus (not in decompiled source, but matches observed data)
-	}
 	for _, planet := range ownedPlanets {
 		// Use population in file units (100s of colonists), not actual colonists
 		popFileUnits := int(planet.Population / 100)
@@ -85,13 +76,9 @@ func (gs *GameStore) ComputeScoreFromActualData(playerNumber int) ScoreComponent
 	sc.StarbaseScore = sc.StarbaseCount * 3
 
 	// 4. Tech Level Score
-	// Uses tiered formula from decompiled source - confirmed correct by decompiler team.
-	// At low tech levels (sum ~19), tiered ≈ raw sum.
-	// At high tech levels the difference is significant:
-	//   - Tech sum 19 → tiered ~20
-	//   - Tech sum 76 → tiered ~196 (vs raw 76!)
+	// Tiered: each level is worth 1, 2, 3 or 4 points depending on its tier.
 	// Example for tech levels [13,13,13,13,12,12] (sum=76):
-	//   Tiered: 34+34+34+34+30+30 = 196 points
+	//   34+34+34+34+30+30 = 196 points
 	sc.TechScore = calculateTechScore(player.Tech)
 
 	// 5. Ship Score
@@ -354,19 +341,10 @@ func calculateTechScoreRawSum(tech TechLevels) int {
 }
 
 // calculateTechScore computes the score contribution from tech levels
-// using a tiered formula with a bonus for advanced technology.
-//
-// Tech scoring uses tiered rates:
-//   - Levels 0-4: +level points per level (1, 2, 3, 4)
-//   - Levels 5-6: +level×2 - 4 points (6, 8)
-//   - Levels 7-9: +level×3 - 9 points (12, 15, 18)
-//   - Levels 10+: +level×4 - 18 points (22, 26, 30, ...)
-//
-// Additionally, a +1 bonus is awarded if any tech level reaches 10 or higher,
-// representing "advanced technology" status.
+// using the tiered formula of TechLevelScore. There is no extra bonus for
+// reaching a high level.
 func calculateTechScore(tech TechLevels) int {
 	total := 0
-	maxLevel := 0
 	levels := []int{
 		tech.Energy,
 		tech.Weapons,
@@ -377,32 +355,24 @@ func calculateTechScore(tech TechLevels) int {
 	}
 
 	for _, level := range levels {
-		total += techLevelScore(level)
-		if level > maxLevel {
-			maxLevel = level
-		}
-	}
-
-	// +1 bonus for having any tech at level 10 or higher
-	if maxLevel >= 10 {
-		total++
+		total += TechLevelScore(level)
 	}
 
 	return total
 }
 
-// techLevelScore returns the score contribution for a single tech level.
-// Uses tier boundaries at 4, 6, 9:
-//   - Levels 0-4: raw level value (0, 1, 2, 3, 4)
-//   - Levels 5-6: level×2 - 4 (6, 8)
+// TechLevelScore returns the score contribution for a single tech level.
+// Uses tier boundaries at 3, 6, 9, as described in the Players Guide:
+//   - Levels 0-3: raw level value (0, 1, 2, 3)
+//   - Levels 4-6: level×2 - 3 (5, 7, 9)
 //   - Levels 7-9: level×3 - 9 (12, 15, 18)
 //   - Levels 10+: level×4 - 18 (22, 26, 30, 34, ...)
-func techLevelScore(level int) int {
-	if level <= 4 {
+func TechLevelScore(level int) int {
+	if level <= 3 {
 		return level
 	}
 	if level <= 6 {
-		return level*2 - 4
+		return level*2 - 3
 	}
 	if level <= 9 {
 		return level*3 - 9
@@ -412,9 +382,18 @@ func techLevelScore(level int) int {
 
 // countShipsByCategory counts ships by combat power category.
 // Returns (unarmed, escort, capital) counts.
-//   - Unarmed: power = 0
-//   - Escort: 0 < power < 2000
+//
+// Ship categorization is based on WEAPON PRESENCE, not computed combat power:
+//   - Unarmed: ships with NO weapons (beams, torpedoes, bombs)
+//   - Escort: ships WITH weapons but power < 2000
 //   - Capital: power >= 2000
+//
+// The original game documentation suggests power=0 for unarmed, but testing against
+// actual game files shows that ships with weapons are classified as escort even if
+// their computed power is 0 or negative (due to slow speed penalty). Ships with
+// weapons installed but low/negative power are "armed" and thus escort class.
+//
+// Source: Verified against testdata/scenario-scores test cases
 func (gs *GameStore) countShipsByCategory(playerNumber int) (unarmed, escort, capital int) {
 	fleets := gs.FleetsByOwner(playerNumber)
 
@@ -425,16 +404,21 @@ func (gs *GameStore) countShipsByCategory(playerNumber int) (unarmed, escort, ca
 				continue
 			}
 
+			hasWeapons := info.Design.HasWeapons()
 			power := info.Design.GetCombatPower()
 			count := info.Count
 
 			switch {
-			case power == 0:
+			case !hasWeapons:
+				// No weapons = unarmed
 				unarmed += count
-			case power < 2000:
-				escort += count
-			default:
+			case power >= 2000:
+				// Powerful warships = capital
 				capital += count
+			default:
+				// Has weapons but power < 2000 = escort
+				// This includes negative power ships (slow armed ships)
+				escort += count
 			}
 		}
 	}
@@ -445,8 +429,8 @@ func (gs *GameStore) countShipsByCategory(playerNumber int) (unarmed, escort, ca
 // calculateShipScore computes the score contribution from ships.
 // Ships are capped based on planet count and use different scoring:
 //   - Unarmed: capped to planetCount, contributes count/2
-//   - Escort: capped to planetCount, contributes count
-//   - Capital: uses diminishing returns formula
+//   - Escort: capped to planetCount, contributes count×2
+//   - Capital: uses diminishing returns formula, ×8
 func calculateShipScore(unarmed, escort, capital, planetCount int) int {
 	// Cap unarmed and escort to planet count
 	unarmedCapped := unarmed
@@ -459,13 +443,13 @@ func calculateShipScore(unarmed, escort, capital, planetCount int) int {
 		escortCapped = planetCount
 	}
 
-	// Unarmed contribute half, escort contribute full
-	score := unarmedCapped/2 + escortCapped
+	// Unarmed contribute half a point, escorts two points
+	score := unarmedCapped/2 + escortCapped*2
 
 	// Capital ships use diminishing returns:
-	// capitalScore = (planetCount × capitalCount) / (planetCount + capitalCount)
+	// capitalScore = (8 × planetCount × capitalCount) / (planetCount + capitalCount)
 	if capital > 0 && planetCount > 0 {
-		score += (planetCount * capital) / (planetCount + capital)
+		score += (8 * planetCount * capital) / (planetCount + capital)
 	}
 
 	return score
@@ -659,4 +643,189 @@ func abs(x int) int {
 		return -x
 	}
 	return x
+}
+
+// ComputeScoreAlternative computes a player's score using the Players Guide formula.
+//
+// This implementation follows the official Players Guide documentation:
+// - Planets: 1-6 points, 1 point per 100,000 colonists
+// - Starbases: 3 points each (not Orbital Forts)
+// - Unarmed Ships: 1/2 point each (power = 0), capped at planet count
+// - Escort Ships: 2 points each (0 < power < 2000), capped at planet count
+// - Capital Ships: (8 * #capital * #planets) / (#capital + #planets)
+// - Tech Levels: 1pt for 1-3, 2pt for 4-6, 3pt for 7-9, 4pt for 10+
+// - Resources: 1 point per 30 resources
+//
+// Source: Stars! Players Guide - Score Calculation
+func (gs *GameStore) ComputeScoreAlternative(playerNumber int) ScoreComponents {
+	var sc ScoreComponents
+
+	player, ok := gs.Player(playerNumber)
+	if !ok {
+		return sc
+	}
+
+	// Get all planets owned by this player
+	ownedPlanets := gs.PlanetsByOwner(playerNumber)
+	sc.PlanetCount = len(ownedPlanets)
+
+	// 1. Planet Population Score
+	// Players Guide: "1 to 6 points, scoring 1 point for each 100,000 colonists"
+	// Adding +1 base bonus (observed in decompiled code) to match game behavior
+	if len(ownedPlanets) > 0 {
+		sc.PlanetPopScore = 1 // Base +1
+	}
+	for _, planet := range ownedPlanets {
+		// Population is in actual colonists, divide by 100,000
+		popScore := int(planet.Population / 100000)
+		if popScore > 6 {
+			popScore = 6
+		}
+		sc.PlanetPopScore += popScore
+	}
+
+	// 2. Resource Score
+	// Players Guide: "1 point for every 30 resources"
+	for _, planet := range ownedPlanets {
+		sc.TotalResources += gs.CResourcesAtPlanet(planet, player)
+	}
+	sc.ResourceScore = sc.TotalResources / 30
+
+	// 3. Starbase Score
+	// Players Guide: "3 points each (doesn't include Orbital Forts)"
+	sc.StarbaseCount = gs.countStarbases(playerNumber)
+	sc.StarbaseScore = sc.StarbaseCount * 3
+
+	// 4. Tech Level Score - Players Guide formula
+	// "1 point for levels 1-3, 2 points for levels 4-6, 3 points for levels 7-9, 4 points for level 10 and above"
+	sc.TechScore = calculateTechScorePlayersGuide(player.Tech)
+
+	// 5. Ship Score - Players Guide formula
+	sc.UnarmedShips, sc.EscortShips, sc.CapitalShips = gs.countShipsByCategory(playerNumber)
+	sc.ShipScore = calculateShipScorePlayersGuide(sc.UnarmedShips, sc.EscortShips, sc.CapitalShips, sc.PlanetCount)
+
+	// Total score
+	sc.Score = sc.PlanetPopScore + sc.ResourceScore + sc.StarbaseScore + sc.TechScore + sc.ShipScore
+
+	return sc
+}
+
+// calculateTechScorePlayersGuide computes tech score using Players Guide formula.
+// "1 point for levels 1-3, 2 points for levels 4-6, 3 points for levels 7-9, 4 points for level 10 and above"
+func calculateTechScorePlayersGuide(tech TechLevels) int {
+	total := 0
+	levels := []int{
+		tech.Energy,
+		tech.Weapons,
+		tech.Propulsion,
+		tech.Construction,
+		tech.Electronics,
+		tech.Biotech,
+	}
+
+	for _, level := range levels {
+		total += TechLevelScorePlayersGuide(level)
+	}
+
+	return total
+}
+
+// TechLevelScorePlayersGuide returns cumulative points for a single tech level per Players Guide.
+// Each level earns points based on its tier:
+// - Levels 1-3: 1 point each
+// - Levels 4-6: 2 points each
+// - Levels 7-9: 3 points each
+// - Levels 10+: 4 points each
+//
+// Example: Level 4 = 1+1+1+2 = 5 points (3 points for levels 1-3, plus 2 for level 4)
+func TechLevelScorePlayersGuide(level int) int {
+	if level <= 0 {
+		return 0
+	}
+
+	score := 0
+
+	// Levels 1-3: 1 point each
+	if level >= 1 {
+		levelsInTier := min(level, 3)
+		score += levelsInTier * 1
+	}
+
+	// Levels 4-6: 2 points each
+	if level >= 4 {
+		levelsInTier := min(level, 6) - 3
+		score += levelsInTier * 2
+	}
+
+	// Levels 7-9: 3 points each
+	if level >= 7 {
+		levelsInTier := min(level, 9) - 6
+		score += levelsInTier * 3
+	}
+
+	// Levels 10+: 4 points each
+	if level >= 10 {
+		levelsInTier := level - 9
+		score += levelsInTier * 4
+	}
+
+	return score
+}
+
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+// calculateShipScorePlayersGuide computes ship score using Players Guide formula.
+// - Unarmed: 1/2 point each (capped at planet count)
+// - Escort: 2 points each (capped at planet count)
+// - Capital: (8 * #capital * #planets) / (#capital + #planets)
+func calculateShipScorePlayersGuide(unarmed, escort, capital, planetCount int) int {
+	// Cap unarmed and escort to planet count
+	unarmedCapped := unarmed
+	if unarmedCapped > planetCount {
+		unarmedCapped = planetCount
+	}
+
+	escortCapped := escort
+	if escortCapped > planetCount {
+		escortCapped = planetCount
+	}
+
+	// Unarmed: 1/2 point each
+	// Escort: 2 points each (not 1!)
+	score := unarmedCapped/2 + escortCapped*2
+
+	// Capital ships: (8 * #capital * #planets) / (#capital + #planets)
+	if capital > 0 && planetCount > 0 {
+		score += (8 * capital * planetCount) / (capital + planetCount)
+	}
+
+	return score
+}
+
+// HasWeapons returns true if the design has any weapons equipped
+// (beam weapons, torpedoes, or bombs).
+func (d *DesignEntity) HasWeapons() bool {
+	if d.designBlock == nil {
+		return false
+	}
+
+	for _, slot := range d.designBlock.Slots {
+		if slot.Count == 0 {
+			continue
+		}
+
+		switch slot.Category {
+		case blocks.ItemCategoryBeamWeapon,
+			blocks.ItemCategoryTorpedo,
+			blocks.ItemCategoryBomb:
+			return true
+		}
+	}
+
+	return false
 }

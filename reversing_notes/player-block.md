@@ -65,30 +65,11 @@ popScore = min(6, (population + 999) / 1000)
 - The formula uses the **stored value**, NOT actual colonists
 - Example: stored=1041 gives (1041+999)/1000 = 2 points
 
-**MYSTERY - Off-by-One Discrepancy (Houston findings):**
-Test data shows expected popScore is consistently +1 higher than the formula produces:
-- History scenario: formula gives 2, expected is 3
-- Minefield scenario: formula gives 2, expected is 3
+There is no base +1. Earlier notes added one to compensate for errors in the tech and
+escort scores below. The corrected formula matches the score stored by the game in
+206 of 206 player files (scenario data plus generated games with five AI players).
 
-This suggests the actual formula might be:
-```
-popScore = 1 + sum_per_planet(min(6, (population + 999) / 1000))
-```
-
-The +1 base is NOT visible in the decompiled CalcPlayerScore function at 1038:58a6.
-The source of this discrepancy is currently unknown - could be:
-- A different code path for score display
-- Version difference between 2.60j RC3 and tested builds
-- Post-processing applied elsewhere
-
-**RESOLUTION (Decompiler findings):**
-The +1 base formula is confirmed working. Verified with scenario-singleplayer/2483:
-- 11 planets with populations ranging from 484,000 to 1,118,800
-- Stored values (pop/100): 4840 to 11188
-- All cap at 6 except Gladiolus (4840 → 5 points)
-- Total: 1 (base) + 60 + 5 = 66 ✓
-
-- Maximum 6 points per planet (at 6,000+ stored population)
+- Maximum 6 points per planet (above 5,000 stored population)
 
 ### 2. Resource Score
 
@@ -122,39 +103,33 @@ For each of 6 tech fields (Energy, Weapons, Propulsion, Construction, Electronic
 
 | Tech Level   | Points per Level   | Formula          |
 | ------------ | ------------------ | ---------------- |
-| 0-4          | level              | `+level`         |
-| 5-6          | 6, 8               | `+level×2 - 4`   |
+| 0-3          | level              | `+level`         |
+| 4-6          | 5, 7, 9            | `+level×2 - 3`   |
 | 7-9          | 12, 15, 18         | `+level×3 - 9`   |
 | 10+          | 22, 26, 30, ...    | `+level×4 - 18`  |
 
-**Advanced Technology Bonus:**
-If ANY tech level reaches 10 or higher, add +1 to the total tech score.
-This represents achieving "advanced technology" status.
+This is the Players Guide rule: each level is worth 1 point up to level 3, 2 points
+up to level 6, 3 points up to level 9 and 4 points beyond. There is no extra bonus
+for high levels.
 
 **Formula:**
 ```
-techScore = sum(techLevelScore(level)) + (maxLevel >= 10 ? 1 : 0)
+techScore = sum(techLevelScore(level))
 ```
 
 **Verified Examples:**
 
-| Scenario     | Tech Levels           | Raw Sum | Tiered | Bonus | Total |
-|--------------|----------------------|---------|--------|-------|-------|
-| history      | [3,3,3,3,3,3]        | 18      | 18     | 0     | 18 ✓  |
-| minefield    | [3,3,4,3,3,3]        | 19      | 19     | 0     | 19 ✓  |
-| singleplayer | [13,12,12,15,12,12]  | 76      | 196    | +1    | 197 ✓ |
-
-**Key insight:** The tier boundary is at level 4, not level 3. This means:
-- Level 4 contributes 4 points (raw value)
-- Level 5 contributes 6 points (5×2 - 4 = 6)
+| Scenario     | Tech Levels           | Raw Sum | Tech score |
+|--------------|----------------------|---------|------------|
+| history      | [3,3,3,3,3,3]        | 18      | 18         |
+| minefield    | [3,3,4,3,3,3]        | 19      | 20         |
+| singleplayer | [13,12,12,15,12,12]  | 76      | 196        |
 
 Example breakdown for singleplayer tech levels [13,12,12,15,12,12]:
 - Level 13: 13×4 - 18 = 34
 - Level 12: 12×4 - 18 = 30 (×4 instances)
 - Level 15: 15×4 - 18 = 42
-- Subtotal: 34 + 30 + 30 + 42 + 30 + 30 = 196
-- Bonus: +1 (max level 15 >= 10)
-- **Total: 197** ✓
+- **Total: 34 + 30 + 30 + 42 + 30 + 30 = 196**
 
 **Note:** Tech score is skipped if the player is dead (bit 0 of player flags set).
 
@@ -174,14 +149,16 @@ Ship scoring:
 unarmedCapped = min(unarmedCount, planetCount)
 escortCapped  = min(escortCount, planetCount)
 
-shipScore = unarmedCapped/2 + escortCapped + capitalScore
+shipScore = unarmedCapped/2 + escortCapped×2 + capitalScore
 ```
+
+Any ship carrying a weapon counts at least as an escort, even if its power is 0.
 
 Capital ship score uses diminishing returns:
 
 ```
 if capitalCount > 0:
-    capitalScore = (planetCount × capitalCount) / (planetCount + capitalCount)
+    capitalScore = (8 × planetCount × capitalCount) / (planetCount + capitalCount)
 ```
 
 ### LComputePower() - Ship Combat Power Calculation
@@ -453,13 +430,13 @@ From scenario-history (Player 2, Rank 2nd, Score 29):
 - Tech Levels: [3,3,3,3,3,3] (sum 18, max 3)
 
 ```
-PlanetPopScore = 1 (base) + 2 (population) = 3
+PlanetPopScore = 2
 Resources/30   = 143/30 = 4
 Starbases×3    = 1×3 = 3
-TechScore      = 3+3+3+3+3+3 = 18 (no bonus, max < 10)
-ShipScore      = min(5,1)/2 + min(2,1) = 0 + 1 = 1
+TechScore      = 3+3+3+3+3+3 = 18
+ShipScore      = min(5,1)/2 + min(2,1)×2 = 0 + 2 = 2
 ─────────────────────────────
-Total          = 3 + 4 + 3 + 18 + 1 = 29 ✓
+Total          = 2 + 4 + 3 + 18 + 2 = 29 ✓
 ```
 
 ### CResourcesAtPlanet() - Detailed Resource Calculation
