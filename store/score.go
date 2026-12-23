@@ -468,7 +468,7 @@ func calculateShipScore(unarmed, escort, capital, planetCount int) int {
 // - Speed bonus: dpBeams × (speed - 4) / 10
 //
 // The divisors are missing from the decompilation notes. They were fitted to the
-// ship categories stored by the game in 206 player files. Those files need beam
+// ship categories stored by the game in 627 player files. Those files need beam
 // and torpedo divisors, but do not settle the exact speed and sapper factors.
 func (d *DesignEntity) GetCombatPower() int {
 	if d.designBlock == nil {

@@ -22,7 +22,7 @@ func TestFindDesignOwners_AllSamples(t *testing.T) {
 		require.NoError(t, err)
 		src, err := ParseSource(name, raw)
 		require.NoError(t, err, name)
-		owners := findDesignOwners(src.Blocks)
+		owners := FindDesignOwners(src.Blocks)
 		for i, b := range src.Blocks {
 			if _, ok := b.(blocks.DesignBlock); ok {
 				designs++

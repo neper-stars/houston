@@ -228,7 +228,7 @@ func (gs *GameStore) mergeSource(source *FileSource) error {
 	// The owner of a design is given by its position in the file. When the file does not
 	// allow that, brief designs (IsFullDesign=false) are stored separately - they belong to
 	// enemy players, and we'll associate them with the correct owner when processing enemy fleets.
-	designOwners := findDesignOwners(source.Blocks)
+	designOwners := FindDesignOwners(source.Blocks)
 	briefDesigns := make(map[int]*blocks.DesignBlock) // keyed by design slot
 	messageIndex := 0
 	for i, block := range source.Blocks {
@@ -416,13 +416,13 @@ func (gs *GameStore) mergePlanetsBlock(pb *blocks.PlanetsBlock, source *FileSour
 	}
 }
 
-// findDesignOwners returns the owner of each design block, by index in the list.
+// FindDesignOwners returns the owner of each design block, by index in the list.
 //
 // Files list the designs player by player, in the order of the player blocks,
 // each of which has the number of ship and starbase designs of the player. This
 // includes the designs of other players, even full ones when their parts are
 // known. Designs of a turn whose counts do not match are left out.
-func findDesignOwners(list []blocks.Block) map[int]int {
+func FindDesignOwners(list []blocks.Block) map[int]int {
 	owners := make(map[int]int)
 	var ships, starbases []int       // expected owners, one per design
 	var shipBlocks, baseBlocks []int // indexes of the design blocks

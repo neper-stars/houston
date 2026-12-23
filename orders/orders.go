@@ -15,6 +15,7 @@ import (
 	"math/rand"
 
 	"github.com/neper-stars/houston/blocks"
+	"github.com/neper-stars/houston/data"
 	"github.com/neper-stars/houston/parser"
 	"github.com/neper-stars/houston/store"
 )
@@ -67,6 +68,10 @@ type File struct {
 	header       blocks.FileHeader
 	registration Registration
 	orders       []encodedBlock
+
+	tech    data.TechRequirements
+	race    data.RaceTraits
+	designs map[designKey]bool // existing designs, true if some were ever built
 }
 
 // New starts an order file for the turn contained in the player's .m file.
@@ -78,9 +83,11 @@ func New(mFile []byte, reg Registration) (*File, error) {
 	// A .m file holds several turns when the player missed some: the orders are
 	// for the last one.
 	var header *blocks.FileHeader
-	for _, b := range blockList {
+	start := 0
+	for i, b := range blockList {
 		if h, ok := b.(blocks.FileHeader); ok {
 			header = &h
+			start = i
 		}
 	}
 	if header == nil || header.FileType != blocks.FileTypeM {
@@ -93,7 +100,27 @@ func New(mFile []byte, reg Registration) (*File, error) {
 	// refuses the file.
 	f.header.Flags = header.Flags&(blocks.FlagGenMask|blocks.FlagCrippled) | blocks.FlagDone
 	f.header.SetSalt(rand.Intn(blocks.MaxSaltValue)) //nolint:gosec // the salt is not a secret, it is stored in clear
+	f.readPlayer(blockList[start:])
 	return f, nil
+}
+
+// readPlayer keeps what limits the designs of the player.
+func (f *File) readPlayer(turn []blocks.Block) {
+	f.designs = make(map[designKey]bool)
+	owners := store.FindDesignOwners(turn)
+	for i, b := range turn {
+		switch o := b.(type) {
+		case blocks.PlayerBlock:
+			if o.PlayerNumber == f.Player() {
+				f.tech = data.TechRequirements(o.Tech)
+				f.race = data.RaceTraits{PRT: o.PRT, LRT: o.LRT, MTItems: o.MTItems}
+			}
+		case blocks.DesignBlock:
+			if owner, ok := owners[i]; ok && owner == f.Player() {
+				f.designs[designKey{o.IsStarbase, o.DesignNumber}] = o.TotalBuilt > 0
+			}
+		}
+	}
 }
 
 // Player returns the index (0-15) of the player giving the orders.
