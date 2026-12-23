@@ -88,7 +88,7 @@ type PartialPlanetBlock struct {
 	MassDriverDestZero bool   // True if destination is explicitly planet 0 vs no destination
 
 	// Route (if HasRoute)
-	RouteTarget int // Route destination
+	RouteTarget int // Route destination (display ID, 0 = none)
 
 	// Turn number (optional, last 2 bytes if present)
 	Turn int
@@ -252,9 +252,10 @@ func (pb *PartialPlanetBlock) decode(isPlanet bool) {
 			pb.StarbaseBytes = make([]byte, 4)
 			copy(pb.StarbaseBytes, data[index:index+4])
 			pb.StarbaseDesign = int(data[index] & 0x0F)
-			// Byte 2 contains mass driver destination (display ID)
-			pb.MassDriverDest = int(data[index+2])
-			pb.MassDriverDestZero = pb.MassDriverDest == 0 && data[index+2] == 0
+			// Bytes 2-3: mass driver destination (display ID, bits 0-9)
+			// and speed of the packets - 4 (bits 10-13)
+			pb.MassDriverDest = int(encoding.Read16(data, index+2) & 0x3FF)
+			pb.MassDriverDestZero = pb.MassDriverDest == 0
 			index += 4
 		} else {
 			// Partial planet has 1 byte with design number

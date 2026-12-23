@@ -95,44 +95,40 @@ func FormatPlanetChange(block blocks.Block, index int) string {
 		fmt.Sprintf("0x%02X%02X", d[1], d[0]),
 		fmt.Sprintf("uint16 LE = %d -> Planet #%d", planetWord, pcb.PlanetId+1)))
 
-	// Bytes 2-3: Packed settings (uint16 LE)
-	settingsWord := encoding.Read16(d, 2)
-	fields = append(fields, FormatFieldRaw(0x02, 0x03, "Settings",
-		fmt.Sprintf("0x%02X%02X", d[3], d[2]),
-		fmt.Sprintf("uint16 LE = 0x%04X (0b%016b)", settingsWord, settingsWord)))
+	// Bytes 2-5: Packed settings (uint32 LE)
+	settingsWord := encoding.Read32(d, 2)
+	fields = append(fields, FormatFieldRaw(0x02, 0x05, "Settings",
+		fmt.Sprintf("0x%08X", settingsWord),
+		fmt.Sprintf("uint32 LE = 0b%032b", settingsWord)))
 	contributeStr := "NO"
 	if pcb.ContributeLeftover {
 		contributeStr = "YES"
 	}
 	fields = append(fields, fmt.Sprintf("           %s bit 0:      fNoResearch = %s (contribute leftover to research)",
 		TreeBranch, contributeStr))
-	fields = append(fields, fmt.Sprintf("           %s bits 1-10:  pctDp = %d (driver/packet %%)",
-		TreeBranch, pcb.DriverPacketPercent))
-	fields = append(fields, fmt.Sprintf("           %s bits 11-14: iWarpFling = %d (packet warp speed)",
-		TreeEnd, pcb.PacketWarpSpeed))
-
-	// Bytes 4-5: Route destination (uint16 LE, left-shifted by 1)
-	routeWord := encoding.Read16(d, 4)
-	routeDesc := "no route"
-	if pcb.RouteDestinationId > 0 {
-		routeDesc = fmt.Sprintf("-> Planet #%d", pcb.RouteDestinationId+1)
+	packetDesc := "none"
+	if pcb.PacketDestinationId >= 0 {
+		packetDesc = fmt.Sprintf("Planet #%d", pcb.PacketDestinationId+1)
 	}
-	fields = append(fields, FormatFieldRaw(0x04, 0x05, "RouteDest",
-		fmt.Sprintf("0x%02X%02X", d[5], d[4]),
-		fmt.Sprintf("uint16 LE = %d (raw), >> 1 = %d (%s)", routeWord, pcb.RouteDestinationId, routeDesc)))
+	fields = append(fields, fmt.Sprintf("           %s bits 1-10:  packet destination = %s",
+		TreeBranch, packetDesc))
+	fields = append(fields, fmt.Sprintf("           %s bits 11-14: iWarpFling (warp - 4) -> packet warp speed %d",
+		TreeBranch, pcb.PacketWarpSpeed))
+	routeDesc := "None"
+	if pcb.RouteDestinationId >= 0 {
+		routeDesc = fmt.Sprintf("Planet #%d", pcb.RouteDestinationId+1)
+	}
+	fields = append(fields, fmt.Sprintf("           %s bits 15-24: route destination = %s",
+		TreeEnd, routeDesc))
 
 	// Summary
 	fields = append(fields, "")
 	fields = append(fields, "── Summary ──")
 	fields = append(fields, fmt.Sprintf("  Planet #%d settings change:", pcb.PlanetId+1))
 	fields = append(fields, fmt.Sprintf("    %s Contribute leftover to research: %s", TreeBranch, contributeStr))
-	fields = append(fields, fmt.Sprintf("    %s Driver/Packet %%: %d%%", TreeBranch, pcb.DriverPacketPercent))
+	fields = append(fields, fmt.Sprintf("    %s Packet Destination: %s", TreeBranch, packetDesc))
 	fields = append(fields, fmt.Sprintf("    %s Packet Warp Speed: %d", TreeBranch, pcb.PacketWarpSpeed))
-	if pcb.RouteDestinationId > 0 {
-		fields = append(fields, fmt.Sprintf("    %s Route Destination: Planet #%d", TreeEnd, pcb.RouteDestinationId+1))
-	} else {
-		fields = append(fields, fmt.Sprintf("    %s Route Destination: None", TreeEnd))
-	}
+	fields = append(fields, fmt.Sprintf("    %s Route Destination: %s", TreeEnd, routeDesc))
 
 	fieldsSection := FormatFieldsSection(fields, width)
 	return BuildOutput(header, hexSection, fieldsSection)

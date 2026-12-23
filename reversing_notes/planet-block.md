@@ -127,14 +127,15 @@ If `fStarbase` is set:
 - **Type 13 (full planet)**: 4 bytes of starbase data
   - Byte 0 low nibble: Starbase design index (0-15)
   - Byte 0 high nibble: Damage info
-  - Byte 2: Mass driver destination planet ID
+  - Bytes 2-3 (uint16 LE), bits 0-9: Mass driver destination planet ID + 1 (0 = none)
+  - Bytes 2-3 (uint16 LE), bits 10-13: Packet warp speed - 4
   - Other bytes: Additional starbase info
 - **Type 14 (partial planet)**: 1 byte with design index only
 
 ## Route Section
 
 If `fRouting` is set (Type 13 only):
-- 2 bytes: Route destination planet ID
+- 2 bytes: Route destination planet ID + 1 (0 = none)
 
 ## Turn Number
 
@@ -149,26 +150,26 @@ Last 2 bytes (if present): Turn number when planet was last seen
   ├────────┼──────┼───────────┼─────────────────────────────┤
   │ 0x00   │ 2    │ uint16 LE │ Planet ID                   │
   ├────────┼──────┼───────────┼─────────────────────────────┤
-  │ 0x02   │ 2    │ uint16 LE │ Packed settings (see below) │
-  ├────────┼──────┼───────────┼─────────────────────────────┤
-  │ 0x04   │ 2    │ uint16 LE │ Route destination (shifted) │
+  │ 0x02   │ 4    │ uint32 LE │ Packed settings (see below) │
   └────────┴──────┴───────────┴─────────────────────────────┘
-  Byte 2-3 Packed Settings Breakdown:
+  Byte 2-5 Packed Settings Breakdown:
   ┌────────────┬─────────────┬──────────────────┬────────────────────────────────────────────────────────┐
   │    Bits    │    Field    │  Planet Offset   │                      Description                       │
   ├────────────┼─────────────┼──────────────────┼────────────────────────────────────────────────────────┤
   │ Bit 0      │ fNoResearch │ +0x1a bit 7      │ Contribute leftover resources to research (1=yes)      │
   ├────────────┼─────────────┼──────────────────┼────────────────────────────────────────────────────────┤
-  │ Bits 1-10  │ pctDp       │ +0x2e bits 0-9   │ Driver/packet percentage (10 bits of the 12-bit field) │
+  │ Bits 1-10  │ (packet to) │ +0x2e bits 0-9   │ Packet destination planet ID + 1 (0 = none)            │
   ├────────────┼─────────────┼──────────────────┼────────────────────────────────────────────────────────┤
-  │ Bits 11-14 │ iWarpFling  │ +0x2e bits 10-13 │ Packet fling warp speed (0-15)                         │
+  │ Bits 11-14 │ iWarpFling  │ +0x2e bits 10-13 │ Packet fling warp speed - 4                            │
   ├────────────┼─────────────┼──────────────────┼────────────────────────────────────────────────────────┤
-  │ Bit 15     │ (unused)    │ -                │ -                                                      │
+  │ Bits 15-24 │ idRoute     │ +0x30 bits 0-9   │ Route destination planet ID + 1 (0 = no route)         │
   └────────────┴─────────────┴──────────────────┴────────────────────────────────────────────────────────┘
-  Bytes 4-5 (Route Destination):
-  - Contains idRoute value (10-bit planet ID) left-shifted by 1
-  - Stored at PLANET+0x30 bits 0-9 after the shift
-  - 0 = no route, otherwise target planet ID
+  The host does not check the route: it crashes when a new fleet follows a route to
+  a planet that does not exist.
+
+  Examples (planet 105):
+  - `69 00 DC 18 00 00` → packets to planet 109 at warp 7
+  - `69 00 DF 19 00 00` → packets to planet 238 at warp 7, leftover resources to research
 
   Related PLANET Structure Fields:
 
@@ -176,8 +177,8 @@ Last 2 bytes (if present): Turn number when planet was last seen
   uint32_t fNoResearch : 1;   // bit 55 - "Contribute only leftover resources to research"
 
   // At offset +0x2C (lStarbase union):
-  uint16_t pctDp : 12;        // Driver/packet percentage
-  uint16_t iWarpFling : 4;    // Packet warp speed
+  // the word at +0x2e has the packet destination (planet ID + 1) in bits 0-9 and
+  // iWarpFling (packet warp speed - 4) in bits 10-13
 
   // At offset +0x30 (wRouting union):
-  uint16_t idRoute : 10;      // Route destination planet ID
+  uint16_t idRoute : 10;      // Route destination planet ID + 1

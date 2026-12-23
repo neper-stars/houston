@@ -197,7 +197,7 @@ func formatPlanetCommon(pb *blocks.PartialPlanetBlock, block blocks.Block, index
 		if isPlanet && idx+4 <= len(d) {
 			fields = append(fields, FormatFieldRaw(idx, idx+3, "StarbaseData",
 				fmt.Sprintf("0x%02X%02X%02X%02X", d[idx], d[idx+1], d[idx+2], d[idx+3]),
-				fmt.Sprintf("design=(d[0]&0x0F)=%d, massDriverDest=d[2]=%d", pb.StarbaseDesign, pb.MassDriverDest)))
+				fmt.Sprintf("design=(d[0]&0x0F)=%d, massDriverDest=(d[2..3]&0x3FF)=%d", pb.StarbaseDesign, pb.MassDriverDest)))
 			idx += 4
 		} else {
 			fields = append(fields, FormatFieldRaw(idx, idx, "StarbaseDesign",

@@ -68,7 +68,7 @@ type PlanetEntity struct {
 	// Starbase design slot (if HasStarbase)
 	StarbaseDesign int
 
-	// Route (if has route)
+	// Route (if has route): planet ID + 1, 0 = none
 	RouteTarget int
 
 	// Raw block (preserved for re-encoding)

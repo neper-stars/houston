@@ -433,7 +433,9 @@ func (e *BlockEncoder) encodePlanetBlockInPlace(pb *blocks.PartialPlanetBlock) (
 				// Clear design bits (low nibble) and set new design
 				data[index] = (data[index] & 0xF0) | byte(pb.StarbaseDesign&0x0F)
 				// Update mass driver destination if set
-				data[index+2] = byte(pb.MassDriverDest & 0xFF)
+				// (bits 0-9, the bits above hold the speed of the packets)
+				driver := encoding.Read16(data, index+2)
+				encoding.Write16(data, index+2, driver&^0x3FF|uint16(pb.MassDriverDest&0x3FF))
 				debugLog("  updated starbase design=%d at index %d\n", pb.StarbaseDesign, index)
 				index += 4
 			}
@@ -441,10 +443,9 @@ func (e *BlockEncoder) encodePlanetBlockInPlace(pb *blocks.PartialPlanetBlock) (
 			// Need to insert 4 bytes of starbase data
 			// This is a new starbase - no damage, no mass driver
 			starbaseBytes := make([]byte, 4)
-			starbaseBytes[0] = byte(pb.StarbaseDesign & 0x0F) // Design in low nibble, no damage
-			starbaseBytes[1] = 0                              // StarbaseInfo
-			starbaseBytes[2] = byte(pb.MassDriverDest & 0xFF) // Mass driver dest
-			starbaseBytes[3] = 0                              // StarbaseInfo
+			starbaseBytes[0] = byte(pb.StarbaseDesign & 0x0F)                   // Design in low nibble, no damage
+			starbaseBytes[1] = 0                                                // StarbaseInfo
+			encoding.Write16(starbaseBytes, 2, uint16(pb.MassDriverDest&0x3FF)) // Mass driver dest
 
 			// Insert starbase bytes into data
 			newData := make([]byte, len(data)+4)

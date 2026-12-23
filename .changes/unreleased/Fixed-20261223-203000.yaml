@@ -1,0 +1,3 @@
+kind: Fixed
+body: Planet change orders have the packet destination (PacketDestinationId, previously DriverPacketPercent), packet speed and route destination, and mass driver destinations above planet 255 are read correctly
+time: 2026-12-23T20:30:00.000000000+01:00
