@@ -1,0 +1,127 @@
+package orders_test
+
+import (
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/neper-stars/houston/blocks"
+	"github.com/neper-stars/houston/orders"
+	"github.com/neper-stars/houston/parser"
+)
+
+func startOrders(t *testing.T) *orders.File {
+	t.Helper()
+	m, err := os.ReadFile(filepath.Join(gameDir, "game.m1"))
+	require.NoError(t, err)
+	return newOrders(t, m)
+}
+
+// written returns the blocks of the finished order file, without the file
+// header, block 9 and the footer.
+func written(t *testing.T, f *orders.File) []blocks.Block {
+	t.Helper()
+	data, err := f.Bytes()
+	require.NoError(t, err)
+	list, err := parser.FileData(data).BlockList()
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, len(list), 3)
+	return list[2 : len(list)-1]
+}
+
+func TestFile_Structure(t *testing.T) {
+	f := startOrders(t)
+	require.NoError(t, f.Research(50, orders.Energy, orders.SameField))
+	require.NoError(t, f.Production(homeworld, nil))
+	data, err := f.Bytes()
+	require.NoError(t, err)
+	list, err := parser.FileData(data).BlockList()
+	require.NoError(t, err)
+	require.Len(t, list, 5)
+
+	h, ok := list[0].(blocks.FileHeader)
+	require.True(t, ok)
+	assert.Equal(t, uint8(blocks.FileTypeX), h.FileType)
+	assert.True(t, h.TurnSubmitted())
+	assert.Equal(t, f.Turn(), int(h.Turn))
+	assert.Equal(t, me, h.PlayerIndex())
+
+	hash, ok := list[1].(blocks.FileHashBlock)
+	require.True(t, ok)
+	assert.Equal(t, 2+2+2+2, hash.OrdersSize)
+	assert.Equal(t, blocks.FileFooterBlockType, list[4].BlockTypeID())
+}
+
+func TestNew_RefusesOtherFiles(t *testing.T) {
+	xy, err := os.ReadFile(filepath.Join(gameDir, "game.xy"))
+	require.NoError(t, err)
+	_, err = orders.New(xy, orders.Registration{})
+	require.ErrorIs(t, err, orders.ErrNotTurnFile)
+	_, err = orders.RegistrationFromOrderFile(xy)
+	require.ErrorIs(t, err, orders.ErrNoRegistration)
+}
+
+func TestFile_InvalidOrders(t *testing.T) {
+	f := startOrders(t)
+	item := blocks.QueueItem{ItemId: blocks.ProductionItemMine, Count: 1021, ItemType: blocks.ProductionItemTypeStandard}
+	for name, err := range map[string]error{
+		"percentage": f.Research(101, orders.Energy, orders.Energy),
+		"field":      f.Research(10, orders.SameField, orders.Energy),
+		"quantity":   f.Production(homeworld, []blocks.QueueItem{item}),
+		"planet":     f.Production(-1, nil),
+	} {
+		assert.ErrorIs(t, err, orders.ErrInvalidOrder, name)
+	}
+	assert.Zero(t, f.Len(), "refused orders must not be written")
+}
+
+// TestFile_SameAsClient gives the orders found in the files saved by the real
+// client again, and checks that the same bytes are written.
+func TestFile_SameAsClient(t *testing.T) {
+	xFile := regexp.MustCompile(`\.x\d+$`)
+	compared := map[blocks.BlockTypeID]int{}
+	err := filepath.WalkDir("../testdata", func(path string, _ fs.DirEntry, err error) error {
+		if err != nil || !xFile.MatchString(strings.ToLower(path)) {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		require.NoError(t, err)
+		list, err := parser.FileData(data).BlockList()
+		require.NoError(t, err, path)
+		for _, b := range list {
+			f := startOrders(t)
+			known, err := giveAgain(f, b)
+			if !known {
+				continue
+			}
+			require.NoError(t, err, path)
+			got := written(t, f)
+			require.Len(t, got, 1, path)
+			assert.Equal(t, b.BlockTypeID(), got[0].BlockTypeID(), path)
+			assert.Equal(t, b.DecryptedData(), got[0].DecryptedData(), "%s type %d", path, b.BlockTypeID())
+			compared[b.BlockTypeID()]++
+		}
+		return nil
+	})
+	require.NoError(t, err)
+	t.Logf("orders compared by block type: %v", compared)
+	assert.NotEmpty(t, compared)
+}
+
+// giveAgain adds the order contained in b to f. It returns false if b is not
+// an order this package writes.
+func giveAgain(f *orders.File, b blocks.Block) (bool, error) {
+	switch o := b.(type) {
+	case blocks.ResearchChangeBlock:
+		return true, f.Research(o.BudgetPercent, o.CurrentField, o.NextField)
+	case blocks.ProductionQueueChangeBlock:
+		return true, f.Production(o.PlanetId, o.Items)
+	}
+	return false, nil
+}
