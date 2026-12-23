@@ -143,7 +143,7 @@ FF FF PP PP
 This order assigns a battle plan to a fleet. Battle plan index 0 is the default plan; the others are custom battle plans (a new player has plans 0-4).
 
 Orders creating or replacing a plan use the BattlePlanBlock (Type 30) of the M files. Tested with the host:
-- A new plan must take the first free number: the host hangs when a number is skipped.
+- A new plan must take the first free number. When a number is skipped, even if a later order of the same file fills it, the host shows "Player log file ... appears to be corrupt, unable to load file." and generates nothing until the window is closed.
 - A block without name (4 bytes) does not delete the plan. The host keeps the plan with an empty or random name.
 
 Example from test data:

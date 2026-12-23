@@ -23,8 +23,9 @@ type BattlePlan struct {
 }
 
 // SetBattlePlan creates or replaces a battle plan. Plans are numbered from 0
-// (the default plan): a new plan takes the first free number, because the host
-// hangs when a number is skipped.
+// (the default plan): a new plan takes the first free number. When a number is
+// skipped, the host declares the whole order file corrupt and waits for someone to
+// close its error window.
 //
 // There is no method to delete a plan: given a plan without name (which
 // blocks.BattlePlanBlock calls deleted), the host keeps it with an empty or a
