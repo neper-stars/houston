@@ -366,7 +366,7 @@ type ShipTransfer struct {
 // Used when transferring ships from one fleet to another (merge operation)
 //
 // TransferInfo structure:
-//   - Byte 0: Flags (typically 0x22)
+//   - Byte 0: Types of both objects, always 0x22 (2 = fleet), like in CargoTransfer
 //   - Byte 1: Ship types bitmask (low byte) - bit N set means design slot N is involved
 //   - Byte 2: Ship types bitmask (high byte) - for design slots 8-15
 //   - Bytes 3+: Signed int16 counts for each design slot with bit set
@@ -381,7 +381,7 @@ type MoveShipsBlock struct {
 	SourceFleetNumber int            // Source fleet number (0-indexed)
 	ShipTypeMask      uint16         // Bitmask of design slots involved in transfer
 	ShipTransfers     []ShipTransfer // List of transfers per design slot
-	TransferInfo      []byte         // Raw transfer data (preserved for analysis)
+	TransferInfo      []byte         // Raw transfer data (for analysis, not used by Encode)
 }
 
 // NewMoveShipsBlock creates a MoveShipsBlock from a GenericBlock
@@ -490,14 +490,25 @@ func (fnb *FleetNameBlock) Encode() []byte {
 
 // Encode returns the raw block data bytes for MoveShipsBlock.
 func (b *MoveShipsBlock) Encode() []byte {
-	// Calculate size: 4 bytes header + transfer info
-	size := 4 + len(b.TransferInfo)
-	data := make([]byte, size)
+	var counts [16]int
+	var mask uint16
+	for _, t := range b.ShipTransfers {
+		if t.DesignSlot >= 0 && t.DesignSlot < len(counts) {
+			counts[t.DesignSlot] = t.Count
+			mask |= 1 << t.DesignSlot
+		}
+	}
 
+	data := make([]byte, 7, 7+2*len(b.ShipTransfers))
 	encoding.Write16(data, 0, uint16(b.DestFleetNumber))
 	encoding.Write16(data, 2, uint16(b.SourceFleetNumber))
-	copy(data[4:], b.TransferInfo)
-
+	data[4] = WaypointTargetFleet<<4 | WaypointTargetFleet // both objects are fleets
+	encoding.Write16(data, 5, mask)
+	for slot, count := range counts {
+		if mask&(1<<slot) != 0 {
+			data = append(data, byte(count), byte(count>>8))
+		}
+	}
 	return data
 }
 

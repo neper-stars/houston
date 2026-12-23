@@ -141,6 +141,14 @@ func giveAgain(f *orders.File, b blocks.Block) (bool, error) {
 		return true, f.DeleteWaypoint(o.FleetNumber, o.WaypointNumber)
 	case blocks.WaypointRepeatOrdersBlock:
 		return true, f.RepeatOrders(o.FleetNumber, o.EnableRepeat)
+	case blocks.MoveShipsBlock:
+		ships := map[int]int{}
+		for _, s := range o.ShipTransfers {
+			ships[s.DesignSlot] = s.Count
+		}
+		return true, f.MoveShips(o.DestFleetNumber&0x1FF, o.SourceFleetNumber&0x1FF, ships)
+	case blocks.RenameFleetBlock:
+		return true, f.RenameFleet(o.FleetNumber&0x1FF, o.NewName)
 	case blocks.ManualSmallLoadUnloadTaskBlock:
 		with := orders.AtPlanet(o.TargetNumber, 0, 0)
 		if o.TargetType() == blocks.WaypointTargetFleet {
