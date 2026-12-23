@@ -226,7 +226,16 @@ func (fd FileData) BlockList() ([]blocks.Block, error) {
 				item = *blocks.NewBattleBlock(*block)
 
 			case blocks.BattleContinuationBlockType:
-				item = *blocks.NewBattleContinuationBlock(*block)
+				bcb := blocks.NewBattleContinuationBlock(*block)
+				item = *bcb
+				// The data belongs to the battle that precedes it
+				for i := len(blockList) - 1; i >= 0; i-- {
+					if bb, ok := blockList[i].(blocks.BattleBlock); ok {
+						bb.AddContinuation(bcb)
+						blockList[i] = bb
+						break
+					}
+				}
 
 			case blocks.SetFleetBattlePlanBlockType:
 				item = *blocks.NewSetFleetBattlePlanBlock(*block)

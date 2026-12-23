@@ -464,6 +464,10 @@ type BattleBlock struct {
 	// Parsed data
 	Stacks  []BattleStack  // Stack definitions (TOK array)
 	Actions []BattleAction // Action records (BTLREC array)
+
+	// Data of the BattleContinuationBlocks (Type 39) that follow this block.
+	// Kept apart from Decrypted, which stays exactly what the file contains.
+	continuation []byte
 }
 
 const (
@@ -478,8 +482,28 @@ func NewBattleBlock(b GenericBlock) *BattleBlock {
 	return bb
 }
 
+// AddContinuation appends the data of a BattleContinuationBlock (Type 39) to
+// this battle and decodes the whole record again. Battles too large for one
+// block are split, possibly in the middle of the stack array.
+func (bb *BattleBlock) AddContinuation(bcb *BattleContinuationBlock) {
+	bb.continuation = append(bb.continuation, bcb.Decrypted...)
+	bb.decode()
+}
+
+// recordData returns the complete battle record, continuations included.
+func (bb *BattleBlock) recordData() []byte {
+	if len(bb.continuation) == 0 {
+		return bb.Decrypted
+	}
+	data := make([]byte, 0, len(bb.Decrypted)+len(bb.continuation))
+	data = append(data, bb.Decrypted...)
+	return append(data, bb.continuation...)
+}
+
 func (bb *BattleBlock) decode() {
-	data := bb.Decrypted
+	bb.Stacks, bb.Actions = nil, nil
+
+	data := bb.recordData()
 	if len(data) < battleHeaderSize {
 		return
 	}
@@ -506,7 +530,9 @@ func (bb *BattleBlock) decode() {
 	// Action records (BTLREC) follow the stacks
 	// Each BTLREC has variable size: base 6 bytes + ctok*8 bytes for kills
 	actionStart := battleHeaderSize + bb.TotalStacks*battleStackSize
-	bb.decodeActionRecords(data[actionStart:])
+	if actionStart <= len(data) { // otherwise the rest is in a continuation block
+		bb.decodeActionRecords(data[actionStart:])
+	}
 
 	// Calculate actual rounds from action data
 	bb.Rounds = bb.calculateRoundsFromActions()

@@ -333,7 +333,9 @@ if (cbData >= 0x400) {
 }
 ```
 
-**Status**: Type 39 has not yet been observed in test data. It appears to be used only for very long battles (many stacks, high movement ships, 16 rounds).
+**Status**: Confirmed (see `testdata/scenario-battle-continuation`). Appending the data of
+every Type 39 block to the Type 31 block that precedes it gives one record of exactly
+`cbData` bytes. The largest battle seen has 75 stacks: 1000 + 1015 + 174 + 902 = 3091 bytes.
 
 ## Grid Position Encoding
 
