@@ -72,6 +72,13 @@ func encodeOrder(b blocks.Block) ([]byte, bool) {
 		return o.Encode(), true
 	case blocks.RenameFleetBlock:
 		return o.Encode(), true
+	case blocks.DesignChangeBlock:
+		data := o.Encode()
+		if !o.IsDelete {
+			// The client does not always set this bit, the host does not care.
+			data[3] = data[3]&^1 | o.DecryptedData()[3]&1
+		}
+		return data, true
 	}
 	return nil, false
 }

@@ -278,7 +278,13 @@ func (db *DesignBlock) Encode() []byte {
 }
 
 // DesignChangeBlock represents a design modification or deletion (Type 27)
-// It has 2 extra bytes at the beginning compared to DesignBlock
+// It has 2 extra bytes at the beginning compared to DesignBlock:
+//
+//	Byte 0: 0 for a deletion, 1 for a change
+//	Byte 1: Bits 0-3: design number
+//	        Bit 4:    starbase design
+//	        Bits 5-7: always 0b111 when the client creates a design in an empty
+//	                  slot, 0b011 when it saves changes to an existing one
 type DesignChangeBlock struct {
 	GenericBlock
 
@@ -286,6 +292,9 @@ type DesignChangeBlock struct {
 	IsDelete       bool
 	DesignToDelete int  // Design number to delete (0-15)
 	IsStarbase     bool // True if deleting a starbase design
+
+	// IsNew is true if the design is created in an empty slot
+	IsNew bool
 
 	// If IsDelete is false, the design data follows (same as DesignBlock)
 	Design *DesignBlock
@@ -320,6 +329,7 @@ func (dcb *DesignChangeBlock) decode() error {
 	if len(data) < 4 {
 		return nil
 	}
+	dcb.IsNew = data[1]&0x80 != 0
 
 	// Create a modified data slice without the first 2 bytes
 	designData := make([]byte, len(data)-2)
@@ -367,10 +377,14 @@ func (dcb *DesignChangeBlock) Encode() []byte {
 	designData := dcb.Design.Encode()
 	data := make([]byte, 2+len(designData))
 
-	// Prefix bytes - the first byte's low nibble is non-zero for design changes
-	// Using 0x03 as a reasonable default
-	data[0] = 0x03
-	data[1] = 0x00
+	data[0] = 1
+	data[1] = 0x60 | byte(dcb.Design.DesignNumber&0x0F)
+	if dcb.Design.IsStarbase {
+		data[1] |= 0x10
+	}
+	if dcb.IsNew {
+		data[1] |= 0x80
+	}
 
 	copy(data[2:], designData)
 	return data
