@@ -24,6 +24,10 @@ const (
 	maxPlanetID   = 0x7FF
 	maxQueueCount = 1020 // largest quantity the game interface accepts
 	maxQueueItem  = 0x3F
+
+	maxDestinationID = 0x3FF - 1 // 10 bits, 0 means none
+	minPacketWarp    = 5
+	maxPacketWarp    = 16
 )
 
 // Research sets the share of resources spent on research, the field being
@@ -38,6 +42,44 @@ func (f *File) Research(percent, current, next int) error {
 	}
 	b := blocks.ResearchChangeBlock{BudgetPercent: percent, CurrentField: current, NextField: next}
 	f.add(blocks.ResearchChangeBlockType, b.Encode())
+	return nil
+}
+
+// NoPlanet is the destination of planets without route or packet destination.
+const NoPlanet = -1
+
+// PlanetSettings are the settings of a planet besides its production queue.
+type PlanetSettings struct {
+	LeftoverToResearch bool // Only give the resources left after production to research
+	RouteTo            int  // Planet new fleets are sent to, or NoPlanet
+	PacketTo           int  // Planet the mass driver sends packets to, or NoPlanet
+	PacketWarp         int  // Speed of the packets, ignored without destination
+}
+
+// Settings replaces the settings of a planet. The destinations must be planets of
+// the game: the host crashes on a route to a planet that does not exist.
+func (f *File) Settings(planetID int, s PlanetSettings) error {
+	err := errors.Join(
+		inRange("planet", planetID, 0, maxPlanetID),
+		inRange("route destination", s.RouteTo, NoPlanet, maxDestinationID),
+		inRange("packet destination", s.PacketTo, NoPlanet, maxDestinationID),
+	)
+	if s.PacketTo == NoPlanet {
+		s.PacketWarp = 0
+	} else {
+		err = errors.Join(err, inRange("packet speed", s.PacketWarp, minPacketWarp, maxPacketWarp))
+	}
+	if err != nil {
+		return err
+	}
+	b := blocks.PlanetChangeBlock{
+		PlanetId:            planetID,
+		ContributeLeftover:  s.LeftoverToResearch,
+		PacketDestinationId: s.PacketTo,
+		PacketWarpSpeed:     s.PacketWarp,
+		RouteDestinationId:  s.RouteTo,
+	}
+	f.add(blocks.PlanetChangeBlockType, b.Encode())
 	return nil
 }
 

@@ -37,6 +37,39 @@ func TestEngine_Research(t *testing.T) {
 	assert.Equal(t, before.TechProgress.Propulsion, after.TechProgress.Propulsion)
 }
 
+func TestSettings_Invalid(t *testing.T) {
+	const none = orders.NoPlanet
+	f := startOrders(t)
+	for name, err := range map[string]error{
+		"packet speed": f.Settings(homeworld, orders.PlanetSettings{RouteTo: none, PacketTo: crazyHorse}),
+		"route":        f.Settings(homeworld, orders.PlanetSettings{RouteTo: 1023, PacketTo: none}),
+		"planet":       f.Settings(-1, orders.PlanetSettings{RouteTo: none, PacketTo: none}),
+	} {
+		assert.ErrorIs(t, err, orders.ErrInvalidOrder, name)
+	}
+	assert.Zero(t, f.Len(), "refused orders must not be written")
+}
+
+func TestEngine_PlanetSettings(t *testing.T) {
+	g := newGame(t)
+	gs := g.playTurn(t, func(f *orders.File) {
+		require.NoError(t, f.Settings(homeworld, orders.PlanetSettings{
+			LeftoverToResearch: true, RouteTo: crazyHorse, PacketTo: orders.NoPlanet,
+		}))
+		require.NoError(t, f.Production(homeworld, []blocks.QueueItem{
+			{ItemId: scout, Count: 1, ItemType: blocks.ProductionItemTypeCustom},
+		}))
+	})
+	planet, ok := gs.Planet(homeworld)
+	require.True(t, ok)
+	assert.True(t, planet.NoResearch)
+	assert.Equal(t, crazyHorse+1, planet.RouteTarget)
+	built, ok := gs.Fleet(me, 6)
+	require.True(t, ok)
+	require.Len(t, built.Waypoints, 2, "the new fleet follows the route")
+	assert.Equal(t, crazyHorse, built.Waypoints[1].PositionObject)
+}
+
 func TestEngine_Production(t *testing.T) {
 	g := newGame(t)
 	before, ok := g.state(t).Planet(homeworld)
