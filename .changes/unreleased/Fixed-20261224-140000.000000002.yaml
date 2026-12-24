@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Store: the `.m` file of a player who missed turns holds several years, and the oldest one was shown. The state is now the one of the last year, and `GenerateMFile` keeps all years'
+time: 2026-12-24T14:00:00.000000002+01:00

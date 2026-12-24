@@ -162,6 +162,9 @@ func (gs *GameStore) generateFileFromSource(source *FileSource) ([]byte, error) 
 		return nil, ErrNoHeader
 	}
 
+	// The years that the player missed do not change
+	result = append(result, source.RawData[:source.earlierSize]...)
+
 	// Write file header (not encrypted)
 	result = append(result, writer.WriteHeader(header)...)
 

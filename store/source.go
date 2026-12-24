@@ -41,7 +41,8 @@ func (t FileSourceType) String() string {
 	}
 }
 
-// FileSource tracks where data came from.
+// FileSource tracks where data came from. A turn file holds several years when the player missed
+// some: the last one, that Turn, Header and Blocks describe, comes after those in Earlier.
 type FileSource struct {
 	ID          string         // Unique identifier (filename or custom ID)
 	Type        FileSourceType // M, X, or H file
@@ -52,6 +53,9 @@ type FileSource struct {
 	Blocks      []blocks.Block // Parsed blocks
 	Header      *blocks.FileHeader
 	AddedAt     time.Time // When this source was added
+
+	Earlier     []*FileSource // The years before the last one, oldest first
+	earlierSize int           // Bytes of RawData before the last year
 }
 
 // DetectFileType determines the file type from the filename.
@@ -90,53 +94,46 @@ func DetectFileType(filename string) FileSourceType {
 
 // ParseSource parses raw file data into a FileSource.
 func ParseSource(id string, data []byte) (*FileSource, error) {
-	fd := parser.FileData(data)
-	blockList, err := fd.BlockList()
-	if err != nil {
+	source := &FileSource{ID: id, Type: DetectFileType(id), RawData: data, AddedAt: time.Now()}
+	if err := source.Reparse(); err != nil {
 		return nil, err
 	}
-
-	source := &FileSource{
-		ID:      id,
-		Type:    DetectFileType(id),
-		RawData: data,
-		Blocks:  blockList,
-		AddedAt: time.Now(),
-	}
-
-	// Extract header info
-	for _, block := range blockList {
-		if fh, ok := block.(blocks.FileHeader); ok {
-			source.Header = &fh
-			source.PlayerIndex = fh.PlayerIndex()
-			source.Turn = fh.Turn
-			source.GameID = fh.GameID
-			break
-		}
-	}
-
 	return source, nil
 }
 
 // Reparse re-parses the raw data. Useful after format understanding improves.
 func (fs *FileSource) Reparse() error {
-	fd := parser.FileData(fs.RawData)
-	blockList, err := fd.BlockList()
+	blockList, err := parser.FileData(fs.RawData).BlockList()
 	if err != nil {
 		return err
 	}
-	fs.Blocks = blockList
+	fs.Earlier, fs.earlierSize = nil, 0
+	if fs.Type == SourceTypeMFile {
+		start, size := 0, 0
+		for i, block := range blockList {
+			if _, ok := block.(blocks.FileHeader); ok && i > 0 {
+				year := &FileSource{ID: fs.ID, Type: fs.Type, RawData: fs.RawData[fs.earlierSize:size], AddedAt: fs.AddedAt}
+				year.setBlocks(blockList[start:i])
+				fs.Earlier = append(fs.Earlier, year)
+				start, fs.earlierSize = i, size
+			}
+			size += 2 + int(block.BlockSize())
+		}
+		blockList = blockList[start:]
+	}
+	fs.setBlocks(blockList)
+	return nil
+}
 
-	// Re-extract header
-	for _, block := range blockList {
+func (fs *FileSource) setBlocks(list []blocks.Block) {
+	fs.Blocks = list
+	for _, block := range list {
 		if fh, ok := block.(blocks.FileHeader); ok {
 			fs.Header = &fh
 			fs.PlayerIndex = fh.PlayerIndex()
 			fs.Turn = fh.Turn
 			fs.GameID = fh.GameID
-			break
+			return
 		}
 	}
-
-	return nil
 }

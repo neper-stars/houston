@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/neper-stars/houston/blocks"
@@ -105,8 +106,54 @@ func (gs *GameStore) AddFile(name string, data []byte) error {
 		gs.Turn = source.Turn
 	}
 
-	// Merge entities from this source
-	return gs.mergeSource(source)
+	// The years that the player missed only give what the last one does not repeat
+	for _, year := range source.Earlier {
+		gs.mergeNews(year)
+	}
+	if err := gs.mergeSource(source); err != nil {
+		return err
+	}
+	gs.mergeSeenPlanets(source)
+	return nil
+}
+
+// mergeNews keeps the messages and events of an earlier year.
+func (gs *GameStore) mergeNews(year *FileSource) {
+	index := 0
+	for _, block := range year.Blocks {
+		switch b := block.(type) {
+		case blocks.MessageBlock:
+			gs.Messages = append(gs.Messages, newMessageEntityFromBlock(&b, index, year))
+			index++
+		case blocks.EventsBlock:
+			gs.Events = append(gs.Events, newEventsEntityFromBlock(&b, year))
+		}
+	}
+}
+
+// mergeSeenPlanets adds what the player saw in earlier years of planets that the last year does not
+// describe. Those that belonged to the player are left out: they are lost.
+func (gs *GameStore) mergeSeenPlanets(source *FileSource) {
+	known := make(map[int]bool)
+	planets := func(year *FileSource, use func(p *blocks.PartialPlanetBlock)) {
+		for _, block := range year.Blocks {
+			switch b := block.(type) {
+			case blocks.PlanetBlock:
+				use(&b.PartialPlanetBlock)
+			case blocks.PartialPlanetBlock:
+				use(&b)
+			}
+		}
+	}
+	planets(source, func(p *blocks.PartialPlanetBlock) { known[p.PlanetNumber] = true })
+	for _, year := range slices.Backward(source.Earlier) {
+		planets(year, func(p *blocks.PartialPlanetBlock) {
+			if !known[p.PlanetNumber] && p.Owner != source.PlayerIndex {
+				gs.mergePlanet(p, year)
+			}
+			known[p.PlanetNumber] = true
+		})
+	}
 }
 
 // AddFileReader adds from an io.Reader.
