@@ -106,6 +106,6 @@ func (g *game) playTurn(t *testing.T, give func(f *orders.File)) *store.GameStor
 	require.NoError(t, err, string(out))
 
 	gs := g.state(t)
-	require.Equal(t, uint16(f.Turn()+1), gs.Turn, "the host should have generated one turn")
+	require.Equal(t, f.Turn()+1, int(gs.Turn), "the host should have generated one turn")
 	return gs
 }

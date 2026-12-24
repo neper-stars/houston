@@ -770,13 +770,6 @@ func TechLevelScorePlayersGuide(level int) int {
 	return score
 }
 
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
-
 // calculateShipScorePlayersGuide computes ship score using Players Guide formula.
 // - Unarmed: 1/2 point each (capped at planet count)
 // - Escort: 2 points each (capped at planet count)

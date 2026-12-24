@@ -574,11 +574,12 @@ func TestCompareScoreFormulas(t *testing.T) {
 			// Report which formula is closer
 			origDiff := abs(storedScore.Score - original.Score)
 			altDiff := abs(storedScore.Score - alternative.Score)
-			if origDiff < altDiff {
+			switch {
+			case origDiff < altDiff:
 				t.Logf("Original formula is closer (diff=%d vs %d)", origDiff, altDiff)
-			} else if altDiff < origDiff {
+			case altDiff < origDiff:
 				t.Logf("Alternative formula is closer (diff=%d vs %d)", altDiff, origDiff)
-			} else {
+			default:
 				t.Logf("Both formulas have same difference (%d)", origDiff)
 			}
 		})
