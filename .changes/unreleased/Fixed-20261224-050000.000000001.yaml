@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Store: minefields, packets, wormholes and Mystery Traders with the same owner and number no longer replace each other. `GameStore.Object` now also takes the type of the object'
-time: 2026-12-24T05:00:00.000000001+01:00
