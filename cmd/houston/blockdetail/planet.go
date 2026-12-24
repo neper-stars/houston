@@ -254,10 +254,8 @@ func detectionLevelInfo(level int) (name, desc string) {
 // scannerInfo returns a description for a scanner ID.
 func scannerInfo(scannerID int) string {
 	switch scannerID {
-	case 0:
-		return "None (no scanner installed)"
 	case 31:
-		return "NoScanner (special value)"
+		return "None (no scanner installed)"
 	default:
 		return fmt.Sprintf("Scanner type %d", scannerID)
 	}

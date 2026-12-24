@@ -111,9 +111,12 @@ The `iScanner` field (5 bits) indicates the planetary scanner installed:
 
 | ID        | Scanner Name                    |
 |-----------|---------------------------------|
-| 0         | None                            |
-| 1-N       | Various planetary scanner types |
+| 0         | Viewer 50 (homeworlds start with it) |
+| 1-N       | The next planetary scanner types |
 | 31 (0x1F) | No scanner (special value)      |
+
+The ID is the type that was built, but the range follows the technology of the owner. A new colony has
+no installations section, so no scanner either.
 
 ### fNoResearch Flag
 

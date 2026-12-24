@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Planets: the homeworld had no planetary scanner. Number 0 is the first type of scanner, and only 31 (`store.ScannerNone`) means none'
+time: 2026-12-24T13:00:00.000000001+01:00

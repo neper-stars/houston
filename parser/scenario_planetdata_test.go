@@ -47,7 +47,7 @@ type ExpectedOwnedPlanet struct {
 	SurfaceMinerals ExpectedSurfaceMinerals `json:"surfaceMinerals"`
 	Population      int64                   `json:"population"`
 	Installations   ExpectedInstallations   `json:"installations"`
-	ScannerID       int                     `json:"scannerId"` // 0=none, 31=no scanner, 1-30=scanner type
+	ScannerID       int                     `json:"scannerId"` // 0-30=scanner type, 31=no scanner
 	HasStarbase     bool                    `json:"hasStarbase"`
 	StarbaseDesign  int                     `json:"starbaseDesign"`
 }

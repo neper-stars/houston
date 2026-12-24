@@ -77,7 +77,7 @@ type PartialPlanetBlock struct {
 	Mines        int  // 12-bit mine count (0-4095)
 	Factories    int  // 12-bit factory count (0-4095)
 	Defenses     int  // 12-bit defense count (0-4095)
-	ScannerID    int  // 5-bit planetary scanner ID (0=none, 31=no scanner)
+	ScannerID    int  // 5-bit planetary scanner ID (0=Viewer 50, 31=no scanner)
 	InstArtifact bool // Bit 22: fArtifact in installations (also in header)
 	NoResearch   bool // Bit 23: fNoResearch - don't contribute to research
 

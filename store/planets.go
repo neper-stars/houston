@@ -5,11 +5,9 @@ import (
 	"github.com/neper-stars/houston/data"
 )
 
-// Planetary scanner ID constants
-const (
-	ScannerNone    = 0  // No scanner installed
-	ScannerInvalid = 31 // Special value meaning "no scanner" in file format
-)
+// ScannerNone is the planetary scanner ID of a planet without any. The others, from 0, are the
+// types of scanners: 0 is the Viewer 50, that homeworlds start with.
+const ScannerNone = 31
 
 // PlanetEntity represents a planet with full context.
 type PlanetEntity struct {
@@ -60,7 +58,7 @@ type PlanetEntity struct {
 	Factories    int  // 12-bit factory count (0-4095)
 	Defenses     int  // 12-bit defense count (0-4095)
 	DeltaPop     int  // 8-bit population change indicator
-	ScannerID    int  // 5-bit planetary scanner ID (0=none, 31=no scanner)
+	ScannerID    int  // 5-bit planetary scanner ID (0=Viewer 50, 31=no scanner)
 	InstArtifact bool // fArtifact from installations dword (bit 22)
 	NoResearch   bool // fNoResearch: don't contribute to research (bit 23)
 	Population   int64
@@ -116,9 +114,9 @@ func (p *PlanetEntity) SetMinerals(c Cargo) {
 }
 
 // HasScanner returns true if the planet has a planetary scanner installed.
-// ScannerID of 0 or 31 means no scanner.
+// A planet without installations, like a new colony, has no scanner whatever its ScannerID is.
 func (p *PlanetEntity) HasScanner() bool {
-	return p.ScannerID > ScannerNone && p.ScannerID < ScannerInvalid
+	return p.HasInstallations && p.ScannerID != ScannerNone
 }
 
 // CanSeeEnvironment returns true if environment data (gravity, temp, radiation,
@@ -309,6 +307,9 @@ func (p *PlanetEntity) SetPopulation(pop int64) {
 // SetInstallations sets mines, factories, and defenses (12-bit values, 0-4095).
 // Sets HasInstallations flag based on whether any installation value is non-zero.
 func (p *PlanetEntity) SetInstallations(mines, factories, defenses int) {
+	if !p.HasScanner() {
+		p.ScannerID = ScannerNone // and not 0, a type of scanner
+	}
 	p.Mines = mines
 	p.Factories = factories
 	p.Defenses = defenses
@@ -317,11 +318,11 @@ func (p *PlanetEntity) SetInstallations(mines, factories, defenses int) {
 	p.SetDirty()
 }
 
-// SetScannerID sets the planet's scanner type index (0=none, 1-30=valid, 31=no scanner).
+// SetScannerID sets the planet's scanner type index (see ScannerNone).
 func (p *PlanetEntity) SetScannerID(scannerID int) {
 	p.ScannerID = scannerID
 	// If setting a valid scanner, ensure HasInstallations is true
-	if scannerID > ScannerNone && scannerID < ScannerInvalid {
+	if scannerID != ScannerNone {
 		p.HasInstallations = true
 	}
 	p.SetDirty()
