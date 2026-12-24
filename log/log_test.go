@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/rs/zerolog"
@@ -13,6 +14,7 @@ import (
 
 // testLogger captures log messages for testing
 type testLogger struct {
+	mu       sync.Mutex // the logger is shared by goroutines
 	messages []testMessage
 }
 
@@ -23,18 +25,26 @@ type testMessage struct {
 }
 
 func (l *testLogger) Debug(msg string, fields ...Field) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	l.messages = append(l.messages, testMessage{"debug", msg, fields})
 }
 
 func (l *testLogger) Info(msg string, fields ...Field) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	l.messages = append(l.messages, testMessage{"info", msg, fields})
 }
 
 func (l *testLogger) Warn(msg string, fields ...Field) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	l.messages = append(l.messages, testMessage{"warn", msg, fields})
 }
 
 func (l *testLogger) Error(msg string, fields ...Field) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	l.messages = append(l.messages, testMessage{"error", msg, fields})
 }
 
