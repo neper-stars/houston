@@ -103,10 +103,11 @@ func FormatBattle(block blocks.Block, index int) string {
 			if i == len(bb.Stacks)-1 {
 				prefix = TreeEnd
 			}
+			x, y := stack.Grid()
 			fields = append(fields, fmt.Sprintf("  %s Stack %d @ 0x%02X: Player %d, %s, Design #%d, %d ship(s)",
 				prefix, i, offset, stack.OwnerPlayerID, objType, stack.DesignID, stack.ShipCount))
-			fields = append(fields, fmt.Sprintf("      Position: %d, Init: %d-%d (base %d)",
-				stack.GridPosition, stack.InitiativeMin, stack.InitiativeMax, stack.InitiativeBase))
+			fields = append(fields, fmt.Sprintf("      Position: (%d, %d), Init: %d-%d (base %d)",
+				x, y, stack.InitiativeMin, stack.InitiativeMax, stack.InitiativeBase))
 			dmgState := "undamaged"
 			if !stack.DamageState.IsZero() {
 				dmgState = fmt.Sprintf("%.1f%% armor (%d%% ships)",

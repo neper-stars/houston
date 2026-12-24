@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Battles: `BattleBlock.Phases` missed about a third of the phases. It now returns every phase after the setup, numbered as in the Battle VCR, with the ships destroyed and the stacks that leave the battle'
+time: 2026-12-24T12:00:00.000000002+01:00

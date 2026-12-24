@@ -334,10 +334,8 @@ func TestScenarioBattle(t *testing.T) {
 		phases := bb.Phases()
 		assert.Greater(t, len(phases), 0, "should have decoded phases")
 
-		// Phase count should be reasonable (not complete but substantial)
-		// Screenshots show 68 phases, we detect ~49
-		assert.GreaterOrEqual(t, len(phases), 40, "should detect at least 40 phases")
-		assert.LessOrEqual(t, len(phases), 70, "should not exceed expected phase count")
+		// The Battle VCR shows 68 phases, the first one is the setup
+		assert.Len(t, phases, expected.BattleBlock.TotalPhases-1)
 
 		// Verify phase structure
 		for _, phase := range phases {

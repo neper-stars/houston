@@ -44,7 +44,7 @@ typedef struct _tok {
     uint8_t  iplr;        // +0x02: Owner player ID (0-15)
     uint8_t  grobj;       // +0x03: Object type (1=starbase, other=fleet)
     uint8_t  ishdef;      // +0x04: Ship design ID
-    uint8_t  brc;         // +0x05: Battle grid position (row*11 + col)
+    uint8_t  brc;         // +0x05: Battle grid position (x in the low nibble, y in the high one)
     uint8_t  initBase;    // +0x06: Base initiative
     uint8_t  initMin;     // +0x07: Minimum initiative
     uint8_t  initMac;     // +0x08: Maximum initiative
@@ -103,7 +103,7 @@ typedef struct _btlrec {
     int16_t  ctok;      // +0x02: Kill record count (determines size!)
     // +0x04: Bitfield (16 bits):
     //   bits 0-3:  iRound (round number 0-15)
-    //   bits 4-7:  dzDis (distance moved)
+    //   bits 4-7:  dzDis (squares a stack still has to fly before it leaves the battle)
     //   bits 8-15: itokAttack (target stack index)
     KILL     rgkill[0]; // +0x06: Array of kill records
 } BTLREC;  // Base: 6 bytes + ctok×8 bytes
@@ -114,7 +114,7 @@ typedef struct _btlrec {
 | 0x00   | 1    | itok     | Acting stack index (0 to ctok-1)                     |
 | 0x01   | 1    | brcDest  | Destination grid position                            |
 | 0x02   | 2    | ctok     | Number of KILL records following                     |
-| 0x04   | 2    | bitfield | Round (4 bits) + distance (4 bits) + target (8 bits) |
+| 0x04   | 2    | bitfield | Round (4 bits) + dzDis (4 bits)    + target (8 bits) |
 | 0x06   | N×8  | rgkill   | Array of KILL structures                             |
 
 ## KILL Structure (8 bytes each)
@@ -339,25 +339,25 @@ every Type 39 block to the Type 31 block that precedes it gives one record of ex
 
 ## Grid Position Encoding
 
-Battle grid positions use base-11 encoding for a 10×10 grid:
+**VERIFIED** with the "Selection" of the Battle VCR (screenshots of `scenario-message/event/battle`):
+a position is two nibbles on a 10×10 grid, (0, 0) at the top left.
 
 ```
-position = col × 11 + row
-```
-
-Where col and row are 0-9. Decoding:
-```
-col = position / 11
-row = position % 11
+x = position & 0x0F
+y = position >> 4
 ```
 
 Examples:
-| Encoded | Decimal | Grid (col, row)   |
-|---------|---------|-------------------|
-| 0x00    | 0       | (0, 0)            |
-| 0x25    | 37      | (3, 4)            |
-| 0x52    | 82      | (7, 5)            |
-| 0x6D    | 109     | (9, 10) - invalid |
+
+| Encoded | Grid (x, y)            |
+|---------|------------------------|
+| 0x41    | (1, 4) first player    |
+| 0x58    | (8, 5) second player   |
+| 0x67    | (7, 6)                 |
+| 0xFF    | left the battle        |
+
+The first two are where the stacks begin in a battle between two players. The setup phase
+(phase 1) shows them.
 
 ## Round and Phase Calculation
 
@@ -388,8 +388,3 @@ Offset  Content
 - Location: (1943, 2087)
 - Attacker losses: 1, Defender losses: 2
 
-## Limitations and Unknown Encodings
-
-1. **Initial placement**: Round 0 may use different encoding for initial stack positions (not the standard `[round][stack][stack][type]` pattern)
-
-2. **Fractional movement**: Stacks with movement > 1 (e.g., 1¾) get multiple phases per round. The encoding for these additional phases is not fully decoded.

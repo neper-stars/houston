@@ -314,7 +314,7 @@ type BattleStack struct {
 	DesignID        int  // Ship design ID (offset 0x04)
 
 	// Position and targeting
-	GridPosition int // Battle grid position (offset 0x05)
+	GridPosition int // Battle grid position (offset 0x05), see Grid
 	TargetStack  int // Target stack index (offset 0x09)
 
 	// Initiative
@@ -343,6 +343,7 @@ const (
 	ActionMove   BattleActionType = iota // Stack movement
 	ActionFire                           // Stack fires weapons
 	ActionDamage                         // Stack takes damage
+	ActionLeave                          // Stack leaves the battle
 )
 
 // BattleRecordEvent represents a decoded battle event within an action record.
@@ -351,11 +352,11 @@ const (
 // notifications in the events block.
 type BattleRecordEvent struct {
 	Round      int              // Round number (0-15)
-	StackID    int              // Acting stack (0-5)
+	StackID    int              // Acting stack
 	ActionType BattleActionType // Type of action
 	TargetID   int              // Target stack for fire actions
-	GridX      int              // Battle grid X position (0-9)
-	GridY      int              // Battle grid Y position (0-9)
+	GridX      int              // Battle grid X position (0-9), -1 when the stack leaves
+	GridY      int              // Battle grid Y position (0-9), -1 when the stack leaves
 	Damage     int              // Damage amount for damage events
 }
 
@@ -364,6 +365,8 @@ func (e BattleRecordEvent) String() string {
 	switch e.ActionType {
 	case ActionMove:
 		return fmt.Sprintf("Round %2d: Stack %d moves to (%d,%d)", e.Round, e.StackID, e.GridX, e.GridY)
+	case ActionLeave:
+		return fmt.Sprintf("Round %2d: Stack %d leaves the battle", e.Round, e.StackID)
 	case ActionFire:
 		return fmt.Sprintf("Round %2d: Stack %d fires", e.Round, e.StackID)
 	case ActionDamage:
@@ -407,22 +410,30 @@ type BattleAction struct {
 type BattlePhase struct {
 	PhaseNum int  // Phase number (1-based, as shown in Battle VCR)
 	Round    int  // Round number (0-15)
-	StackID  int  // Acting stack ID (0-5)
-	GridX    int  // Stack's grid X position (0-9)
-	GridY    int  // Stack's grid Y position (0-9)
+	StackID  int  // Acting stack ID
+	GridX    int  // Stack's grid X position (0-9), -1 once it left the battle
+	GridY    int  // Stack's grid Y position (0-9), -1 once it left the battle
+	Left     bool // True if the stack left the battle this phase
 	Fired    bool // True if stack fired weapons this phase
 	TargetID int  // Target stack ID if fired (-1 if no target)
-	Damage   int  // Total damage dealt this phase
+	Killed   int  // Ships destroyed this phase
+	Damage   int  // Damage dealt to shields this phase (the file does not tell the one to armor)
 }
 
 // String returns a human-readable description of the phase
 func (p BattlePhase) String() string {
-	action := "waits"
+	action := "moves"
+	if p.Left {
+		return fmt.Sprintf("Phase %d (Round %d): Stack %d leaves the battle", p.PhaseNum, p.Round, p.StackID)
+	}
 	if p.Fired {
-		if p.Damage > 0 {
-			action = fmt.Sprintf("fires at Stack %d for %d damage", p.TargetID, p.Damage)
-		} else {
-			action = "fires (no damage)"
+		switch {
+		case p.Killed > 0:
+			action = fmt.Sprintf("fires at Stack %d and destroys %d ships", p.TargetID, p.Killed)
+		case p.Damage > 0:
+			action = fmt.Sprintf("fires at Stack %d for %d damage to shields", p.TargetID, p.Damage)
+		default:
+			action = fmt.Sprintf("fires at Stack %d", p.TargetID)
 		}
 	}
 	return fmt.Sprintf("Phase %d (Round %d): Stack %d at (%d,%d) %s",
@@ -559,7 +570,7 @@ func (bb *BattleBlock) decodeActionRecords(data []byte) {
 		bitfield := encoding.Read16(data, offset+4)
 
 		iRound := int(bitfield & 0x0F)
-		_ = int((bitfield >> 4) & 0x0F) // dzDis - distance moved, unused for now
+		// Bits 4-7 (dzDis): squares that a stack still has to fly before it leaves the battle
 		itokAttack := int((bitfield >> 8) & 0xFF)
 
 		// Calculate record size
@@ -584,9 +595,10 @@ func (bb *BattleBlock) decodeActionRecords(data []byte) {
 		}
 
 		// Decode grid position from brcDest
-		if isValidPosition(brcDest) {
-			event.GridX, event.GridY = posToGrid(brcDest)
-			event.ActionType = ActionMove
+		event.GridX, event.GridY = posToGrid(brcDest)
+		event.ActionType = ActionMove
+		if brcDest == positionLeft {
+			event.ActionType = ActionLeave
 		}
 
 		// If there's a target, it's a fire action
@@ -664,27 +676,22 @@ func (bb *BattleBlock) calculateRoundsFromActions() int {
 	return 1 // Default to 1 round if no actions found
 }
 
-// posToGrid converts a position byte to grid coordinates.
-// The Stars! battle grid is 10x10.
-// Position encoding: position = col*11 + row
-// Example: (7,5) = 7*11 + 5 = 82 = 0x52
-func posToGrid(pos int) (int, int) {
-	col := pos / 11
-	row := pos % 11
-	if col > 9 || row > 9 {
+// positionLeft is the position of a stack that left the battle.
+const positionLeft = 0xFF
+
+// posToGrid converts a position byte to the coordinates shown by the Battle VCR, on a grid of
+// 10x10: x in the low nibble, y in the high one. Example: 0x67 is (7, 6). It returns -1, -1
+// outside of the grid.
+func posToGrid(pos int) (x, y int) {
+	x, y = pos&0x0F, pos>>4
+	if x > 9 || y > 9 {
 		return -1, -1
 	}
-	return col, row
+	return x, y
 }
 
-// isValidPosition checks if a byte value represents a valid battle grid position.
-// Valid positions encode (col, row) where 0 <= col <= 9 and 0 <= row <= 9.
-// Position = col*11 + row, so valid range is 0 to 108.
-func isValidPosition(pos int) bool {
-	col := pos / 11
-	row := pos % 11
-	return col <= 9 && row <= 9
-}
+// Grid returns where the stack begins the battle, in the coordinates of the Battle VCR.
+func (bs BattleStack) Grid() (x, y int) { return posToGrid(bs.GridPosition) }
 
 func (bb *BattleBlock) decodeStack(stack []byte) BattleStack {
 	bs := BattleStack{}
@@ -795,107 +802,35 @@ func (bb *BattleBlock) TotalPhases() int {
 	return len(bb.Actions) + 1
 }
 
-// Phases returns the battle as a sequence of phases matching the Battle VCR display.
-// Each phase represents one stack's turn to act within a round.
-// Phases are extracted by scanning the raw action data for phase markers.
-// The pattern [round][stack][stack][0x04|0xC4] marks each phase boundary.
-//
-// Known limitations:
-//   - Detects approximately 60% of phases shown in the Battle VCR
-//   - Early rounds (0-1) may have lower detection rates
-//   - Later rounds (5+) are detected reliably
-//   - Some phases may use different encoding not yet fully decoded
-//
-// The returned phases are accurate but not necessarily complete.
-// Use RawActionData() for custom analysis if needed.
+// Phases returns the battle as the Battle VCR shows it. Each phase is one action record: a
+// stack moves, fires a weapon slot or leaves the battle. Phase 1 of the VCR only shows where the
+// stacks begin, see BattleStack.Grid, so the first phase returned is phase 2.
 func (bb *BattleBlock) Phases() []BattlePhase {
-	var phases []BattlePhase
-	phaseNum := 1
-
-	// Concatenate all action raw data for scanning
-	var allData []byte
-	for _, action := range bb.Actions {
-		allData = append(allData, action.RawData...)
-	}
-
-	if len(allData) < 4 {
-		return nil
-	}
-
-	// Track stack positions and last detected offset
-	stackPositions := make(map[int][2]int)
-	lastOffset := -4 // Minimum gap between phase markers to avoid overlapping matches
-
-	// Scan for phase markers: [round][stack1][stack2][type]
-	// where type = 0x04 (move) or 0xC4 (fire)
-	for i := 0; i < len(allData)-3; i++ {
-		round := int(allData[i])
-		stack1 := int(allData[i+1])
-		stack2 := int(allData[i+2])
-		actionType := allData[i+3]
-
-		// Check if this is a valid phase marker
-		if round > 15 || stack1 > 5 || stack2 > 5 {
+	phases := make([]BattlePhase, 0, len(bb.Actions))
+	for i, action := range bb.Actions {
+		if len(action.Events) == 0 {
 			continue
 		}
-		if actionType != 0x04 && actionType != 0xC4 {
-			continue
-		}
-
-		// Avoid overlapping detections (false positives from within other data)
-		if i-lastOffset < 4 {
-			continue
-		}
-
-		// Found a phase marker
+		event := action.Events[0] // what the acting stack does, the others are the damage
 		phase := BattlePhase{
-			PhaseNum: phaseNum,
-			Round:    round,
-			StackID:  stack1,
+			PhaseNum: i + 2,
+			Round:    event.Round,
+			StackID:  event.StackID,
+			GridX:    event.GridX,
+			GridY:    event.GridY,
+			Left:     event.ActionType == ActionLeave,
+			Fired:    event.ActionType == ActionFire,
 			TargetID: -1,
-			Fired:    actionType == 0xC4,
 		}
-		lastOffset = i
-
-		// Look for position data after the marker
-		// Format: [marker 4 bytes] ... [stack][position] ...
-		// Scan ahead for stack+position pairs
-		for j := i + 4; j < len(allData)-1 && j < i+12; j++ {
-			s := int(allData[j])
-			pos := int(allData[j+1])
-			if s <= 5 && isValidPosition(pos) {
-				phase.GridX, phase.GridY = posToGrid(pos)
-				stackPositions[s] = [2]int{phase.GridX, phase.GridY}
-				break
-			}
+		if phase.Fired {
+			phase.TargetID = event.TargetID
 		}
-
-		// If we didn't find a position, use last known
-		if phase.GridX == 0 && phase.GridY == 0 {
-			if pos, ok := stackPositions[stack1]; ok {
-				phase.GridX, phase.GridY = pos[0], pos[1]
-			}
+		for _, kill := range action.Kills {
+			phase.Killed += kill.ShipsKilled
+			phase.Damage += kill.ShieldDamage
 		}
-
-		// Look for damage markers (0x64 or 0xE4) following this phase
-		for j := i + 4; j < len(allData)-3 && j < i+12; j++ {
-			if allData[j] == 0x64 || allData[j] == 0xE4 {
-				dmgAmount := int(allData[j+1])
-				targetStack := int(allData[j+2])
-				if targetStack <= 5 {
-					phase.Damage += dmgAmount
-					if phase.TargetID == -1 {
-						phase.TargetID = targetStack
-					}
-				}
-				break
-			}
-		}
-
 		phases = append(phases, phase)
-		phaseNum++
 	}
-
 	return phases
 }
 
