@@ -49,6 +49,7 @@ func AtObject(objectID, x, y int) Target {
 type Task struct {
 	kind      int
 	param     int
+	years     int // of mine laying: 0 if there is none
 	transport [blocks.TransportCargoTypeCount]blocks.TransportOrder
 }
 
@@ -65,6 +66,14 @@ var (
 // cargo: blocks.CargoIronium to blocks.CargoFuel.
 func Transport(cargo [blocks.TransportCargoTypeCount]blocks.TransportOrder) Task {
 	return Task{kind: blocks.WaypointTaskTransport, transport: cargo}
+}
+
+// Forever is the duration of a task that stays until the fleet gets another order.
+const Forever = 6
+
+// LayMines lays mines where the fleet is, during 1 to 5 years or Forever.
+func LayMines(years int) Task {
+	return Task{kind: blocks.WaypointTaskLayMines, years: years}
 }
 
 // Patrol intercepts enemy fleets. The range is 0 for 50 light years, 1 for 100
@@ -97,6 +106,9 @@ func (f *File) waypoint(fleet, index int, to Target, warp int, task Task) (*bloc
 		inRange("warp", warp, 0, blocks.WarpStargate),
 		inRange("patrol range", task.param, 0, blocks.PatrolRangeAnyEnemy),
 	)
+	if task.kind == blocks.WaypointTaskLayMines {
+		err = errors.Join(err, inRange("years of mine laying", task.years, 1, Forever))
+	}
 	for _, o := range task.transport {
 		err = errors.Join(err,
 			inRange("transport action", o.Action, 0, blocks.TransportTaskSetAmountTo),
@@ -123,6 +135,7 @@ func (f *File) waypoint(fleet, index int, to Target, warp int, task Task) (*bloc
 		ValidTask:       true,
 		TransportOrders: task.transport,
 		PatrolRange:     task.param,
+		SubTaskIndex:    max(task.years-1, 0), // the game counts from 0
 	}, nil
 }
 

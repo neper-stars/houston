@@ -29,6 +29,8 @@ type in all our testdata...
 | 8     | Route         | Auto-route                |
 | 9     | Transfer      | Transfer to another fleet |
 
+Lay Mines: byte 12 is the number of years minus one, 5 means until another order (tested with the game).
+
 ## Memory Layout
 
 The task is stored in the ORDER structure within PLORD (fleet waypoint container).
