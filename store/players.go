@@ -123,8 +123,14 @@ type StoredScore struct {
 	EscortShips  int   // Number of escort ships
 	CapitalShips int   // Number of capital ships
 	TechLevels   int   // Raw sum of tech levels (not the tiered score)
-	Rank         int   // Player's rank position
+	Rank         int   // Rank by score (1 is the best), 0 if the score comes from a history file
 	Turn         int   // Turn number this score was recorded
+
+	// ConditionsMet are the victory conditions met this turn, also those not in use in this game.
+	ConditionsMet data.VictoryCondition
+	// Winner tells that the player meets this turn all that is needed to win. The first one who
+	// does is the winner of the game, and can lose this flag later.
+	Winner bool
 }
 
 // PlayerEntity represents a player in the game.

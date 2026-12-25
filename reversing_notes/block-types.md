@@ -47,7 +47,7 @@
 | 42 | SetFleetBattlePlanBlock         |                                                 |
 | 43 | ObjectBlock                     | Minefields, packets, wormholes, MT              |
 | 44 | RenameFleetBlock                |                                                 |
-| 45 | PlayerScoresBlock               | Victory condition tracking                      |
+| 45 | PlayerScoresBlock               | Score, victory conditions met, winner           |
 | 46 | SaveAndSubmitBlock              | Turn submission                                 |
 
 ---

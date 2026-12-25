@@ -35,13 +35,23 @@ func FormatPlayerScores(block blocks.Block, index int) string {
 	word0 := encoding.Read16(d, 0)
 	fields = append(fields, FormatFieldRaw(0x00, 0x01, "PlayerID/Flags",
 		fmt.Sprintf("0x%02X%02X", d[1], d[0]),
-		fmt.Sprintf("uint16 LE = 0x%04X, playerID=(d&0x0F)=%d -> Player %d",
-			word0, psb.PlayerID, psb.PlayerID+1)))
+		fmt.Sprintf("uint16 LE = 0x%04X, playerID=(d&0x%02X)=%d -> Player %d",
+			word0, blocks.ScorePlayerMask, psb.PlayerID, psb.PlayerID+1)))
+	fields = append(fields, fmt.Sprintf("           conditions met=0x%02X, winner=%v, history=%v",
+		int(psb.ConditionsMet), psb.Winner, psb.History))
 
-	// Bytes 2-3: Turn number
-	fields = append(fields, FormatFieldRaw(0x02, 0x03, "Turn",
-		fmt.Sprintf("0x%02X%02X", d[3], d[2]),
-		fmt.Sprintf("uint16 LE = %d -> Year %d", psb.Turn, 2400+psb.Turn)))
+	// Bytes 2-3: Turn number in a history file, otherwise rank
+	when := "this year"
+	if psb.History {
+		when = fmt.Sprintf("year %d", 2400+psb.Turn)
+		fields = append(fields, FormatFieldRaw(0x02, 0x03, "Turn",
+			fmt.Sprintf("0x%02X%02X", d[3], d[2]),
+			fmt.Sprintf("uint16 LE = %d -> Year %d", psb.Turn, 2400+psb.Turn)))
+	} else {
+		fields = append(fields, FormatFieldRaw(0x02, 0x03, "Rank",
+			fmt.Sprintf("0x%02X%02X", d[3], d[2]),
+			fmt.Sprintf("uint16 LE = %d", psb.Rank)))
+	}
 
 	// Bytes 4-5: Score
 	fields = append(fields, FormatFieldRaw(0x04, 0x05, "Score",
@@ -91,8 +101,8 @@ func FormatPlayerScores(block blocks.Block, index int) string {
 	// Summary
 	fields = append(fields, "")
 	fields = append(fields, "── Summary ──")
-	fields = append(fields, fmt.Sprintf("  Player %d, Year %d, Score: %d",
-		psb.PlayerID+1, 2400+psb.Turn, psb.Score))
+	fields = append(fields, fmt.Sprintf("  Player %d, %s, Score: %d",
+		psb.PlayerID+1, when, psb.Score))
 	fields = append(fields, fmt.Sprintf("  Resources: %d, Planets: %d, Starbases: %d",
 		psb.Resources, psb.Planets, psb.Starbases))
 	fields = append(fields, fmt.Sprintf("  Ships: %d unarmed, %d escort, %d capital",

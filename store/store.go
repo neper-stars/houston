@@ -1091,8 +1091,15 @@ func (gs *GameStore) mergePlayerScores(psb *blocks.PlayerScoresBlock, source *Fi
 		return
 	}
 
-	// Only update if we don't have score data or this is from a newer turn
-	if player.StoredScore == nil || psb.Turn > player.StoredScore.Turn {
+	// Only the scores of a history file tell their turn, the others are of the turn of their file.
+	turn := psb.Turn
+	if !psb.History && source != nil {
+		turn = int(source.Turn)
+	}
+
+	// Only update if we don't have score data or this is from a newer turn. For the same turn, the
+	// score that is not in a history file says more.
+	if s := player.StoredScore; s == nil || turn > s.Turn || turn == s.Turn && !psb.History {
 		player.StoredScore = &StoredScore{
 			Score:        psb.Score,
 			Resources:    psb.Resources,
@@ -1103,7 +1110,10 @@ func (gs *GameStore) mergePlayerScores(psb *blocks.PlayerScoresBlock, source *Fi
 			CapitalShips: psb.CapitalShips,
 			TechLevels:   psb.TechLevels,
 			Rank:         psb.Rank,
-			Turn:         psb.Turn,
+			Turn:         turn,
+
+			ConditionsMet: psb.ConditionsMet,
+			Winner:        psb.Winner,
 		}
 	}
 }

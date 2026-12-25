@@ -1,14 +1,37 @@
 package blocks
 
-import "github.com/neper-stars/houston/encoding"
+import (
+	"github.com/neper-stars/houston/data"
+	"github.com/neper-stars/houston/encoding"
+)
 
-// PlayerScoresBlock represents player score history data (Type 45)
-// Found in H (history) files, one block per turn per player
+// PlayerScoresBlock represents the score of a player (Type 45)
+//
+// H (history) files have one block per turn and player. M files have the one of this year:
+// the player's own, and those of all players once somebody has won.
+//
+// Bytes 0-1 are:
+//
+//	Bits 0-4:  player
+//	Bit 5:     always set
+//	Bits 6-13: victory conditions met, in the order of data.VictoryCondition
+//	Bit 14:    winner
+//	Bit 15:    history: the next word is the turn, otherwise the rank
 type PlayerScoresBlock struct {
 	GenericBlock
 
-	PlayerID     int   // Player ID (0-15)
-	Turn         int   // Turn number (1-based)
+	PlayerID int  // Player ID (0-15)
+	History  bool // Score of a past turn, in a history file
+	Turn     int  // Turn number (1-based), only with History: otherwise it is the turn of the file
+	Rank     int  // Rank by score (1 is the best), 0 with History
+
+	// ConditionsMet are the victory conditions that the player meets this turn. The game also
+	// checks those that are not in use in this game. Always 0 with History.
+	ConditionsMet data.VictoryCondition
+	// Winner tells that the player meets this turn all that is needed to win. The first one
+	// who does is the winner of the game, and can lose this flag later.
+	Winner bool
+
 	Score        int   // Player's score for this turn
 	Resources    int64 // Resources available
 	Planets      int   // Number of planets owned
@@ -17,8 +40,17 @@ type PlayerScoresBlock struct {
 	EscortShips  int   // Number of escort ships
 	CapitalShips int   // Number of capital ships
 	TechLevels   int   // Sum of tech levels
-	Rank         int   // Player's rank (derived from Score)
 }
+
+// Parts of the first word of a PlayerScoresBlock.
+const (
+	ScorePlayerMask     = 0x1F   // Bits 0-4: player
+	ScoreAlwaysSet      = 0x20   // Bit 5
+	ScoreConditionShift = 6      // Bits 6-13: victory conditions met
+	ScoreConditionMask  = 0xFF   // after the shift
+	ScoreWinner         = 0x4000 // Bit 14
+	ScoreHistory        = 0x8000 // Bit 15
+)
 
 // NewPlayerScoresBlock creates a PlayerScoresBlock from a GenericBlock
 func NewPlayerScoresBlock(b GenericBlock) *PlayerScoresBlock {
@@ -28,62 +60,79 @@ func NewPlayerScoresBlock(b GenericBlock) *PlayerScoresBlock {
 }
 
 func (psb *PlayerScoresBlock) decode() {
-	data := psb.Decrypted
-	if len(data) < 24 {
+	raw := psb.Decrypted
+	if len(raw) < 24 {
 		return
 	}
 
 	// Bytes 0-1: Player ID and flags
-	word0 := encoding.Read16(data, 0)
-	psb.PlayerID = int(word0 & 0x0F)
+	word0 := encoding.Read16(raw, 0)
+	psb.PlayerID = int(word0 & ScorePlayerMask)
+	psb.ConditionsMet = data.VictoryCondition(word0 >> ScoreConditionShift & ScoreConditionMask)
+	psb.Winner = word0&ScoreWinner != 0
+	psb.History = word0&ScoreHistory != 0
 
-	// Bytes 2-3: Turn number
-	psb.Turn = int(encoding.Read16(data, 2))
+	// Bytes 2-3: Turn number or rank
+	if word1 := int(encoding.Read16(raw, 2)); psb.History {
+		psb.Turn = word1
+	} else {
+		psb.Rank = word1
+	}
 
 	// Bytes 4-5: Score
-	psb.Score = int(encoding.Read16(data, 4))
+	psb.Score = int(encoding.Read16(raw, 4))
 
 	// Bytes 6-7: Padding (always 0)
 
 	// Bytes 8-11: Resources (32-bit)
-	psb.Resources = int64(encoding.Read32(data, 8))
+	psb.Resources = int64(encoding.Read32(raw, 8))
 
 	// Bytes 12-13: Planets
-	psb.Planets = int(encoding.Read16(data, 12))
+	psb.Planets = int(encoding.Read16(raw, 12))
 
 	// Bytes 14-15: Starbases
-	psb.Starbases = int(encoding.Read16(data, 14))
+	psb.Starbases = int(encoding.Read16(raw, 14))
 
 	// Bytes 16-17: Unarmed ships
-	psb.UnarmedShips = int(encoding.Read16(data, 16))
+	psb.UnarmedShips = int(encoding.Read16(raw, 16))
 
 	// Bytes 18-19: Escort ships
-	psb.EscortShips = int(encoding.Read16(data, 18))
+	psb.EscortShips = int(encoding.Read16(raw, 18))
 
 	// Bytes 20-21: Capital ships
-	psb.CapitalShips = int(encoding.Read16(data, 20))
+	psb.CapitalShips = int(encoding.Read16(raw, 20))
 
 	// Bytes 22-23: Tech levels (sum)
-	psb.TechLevels = int(encoding.Read16(data, 22))
+	psb.TechLevels = int(encoding.Read16(raw, 22))
 }
 
 // Encode returns the raw block data bytes (without the 2-byte block header).
 func (psb *PlayerScoresBlock) Encode() []byte {
-	data := make([]byte, 24)
+	raw := make([]byte, 24)
 
-	encoding.Write16(data, 0, uint16(psb.PlayerID&0x0F))
-	encoding.Write16(data, 2, uint16(psb.Turn))
-	encoding.Write16(data, 4, uint16(psb.Score))
+	word0 := psb.PlayerID&ScorePlayerMask | ScoreAlwaysSet |
+		int(psb.ConditionsMet)&ScoreConditionMask<<ScoreConditionShift
+	if psb.Winner {
+		word0 |= ScoreWinner
+	}
+	word1 := psb.Rank
+	if psb.History {
+		word0 |= ScoreHistory
+		word1 = psb.Turn
+	}
+	encoding.Write16(raw, 0, uint16(word0))
+	encoding.Write16(raw, 2, uint16(word1))
+	encoding.Write16(raw, 4, uint16(psb.Score))
 	// Bytes 6-7: Padding (always 0)
-	encoding.Write32(data, 8, uint32(psb.Resources))
-	encoding.Write16(data, 12, uint16(psb.Planets))
-	encoding.Write16(data, 14, uint16(psb.Starbases))
-	encoding.Write16(data, 16, uint16(psb.UnarmedShips))
-	encoding.Write16(data, 18, uint16(psb.EscortShips))
-	encoding.Write16(data, 20, uint16(psb.CapitalShips))
-	encoding.Write16(data, 22, uint16(psb.TechLevels))
+	encoding.Write32(raw, 8, uint32(psb.Resources))
+	encoding.Write16(raw, 12, uint16(psb.Planets))
+	encoding.Write16(raw, 14, uint16(psb.Starbases))
+	encoding.Write16(raw, 16, uint16(psb.UnarmedShips))
+	encoding.Write16(raw, 18, uint16(psb.EscortShips))
+	encoding.Write16(raw, 20, uint16(psb.CapitalShips))
+	encoding.Write16(raw, 22, uint16(psb.TechLevels))
 
-	return data
+	return raw
 }
 
 // SaveAndSubmitBlock represents save and submit action (Type 46)
