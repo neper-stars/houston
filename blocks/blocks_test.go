@@ -150,6 +150,15 @@ func TestBattlePlanTacticName(t *testing.T) {
 	}
 }
 
+func TestBattlePlanDeleted(t *testing.T) {
+	data := (&BattlePlanBlock{OwnerPlayerId: 1, PlanId: 5, Deleted: true}).Encode()
+	assert.Equal(t, []byte{0x51, 0x40}, data)
+	bp := NewBattlePlanBlock(GenericBlock{Decrypted: data})
+	assert.True(t, bp.Deleted)
+	assert.Equal(t, 1, bp.OwnerPlayerId)
+	assert.Equal(t, 5, bp.PlanId)
+}
+
 func TestBattlePlanTargetName(t *testing.T) {
 	tests := []struct {
 		target int

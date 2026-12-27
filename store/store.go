@@ -663,6 +663,9 @@ func (gs *GameStore) mergeObject(ob *blocks.ObjectBlock, source *FileSource) {
 
 // mergeBattlePlan merges a battle plan into the store.
 func (gs *GameStore) mergeBattlePlan(bpb *blocks.BattlePlanBlock, source *FileSource) {
+	if bpb.Deleted { // an order, which the host does later
+		return
+	}
 	entity := newBattlePlanEntityFromBlock(bpb, source)
 	key := entity.Meta().Key
 

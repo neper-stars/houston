@@ -145,6 +145,7 @@ This order assigns a battle plan to a fleet. Battle plan index 0 is the default 
 Orders creating or replacing a plan use the BattlePlanBlock (Type 30) of the M files. Tested with the host:
 - A new plan must take the first free number. When a number is skipped, even if a later order of the same file fills it, the host shows "Player log file ... appears to be corrupt, unable to load file." and generates nothing until the window is closed.
 - A block without name (4 bytes) does not delete the plan. The host keeps the plan with an empty or random name.
+- A plan is deleted by the first word alone (2 bytes) with bit 14 set: `51 40` deletes plan 5 of player 1 (both from 0). The next plans, and those of the fleets, take the number before theirs, so the fleets that used the plan get the one before it. The original client never deletes plan 0, the default one: the fleets would get a plan that does not exist.
 
 Example from test data:
 - `02 00 01 00` → Fleet 2 (Long Range Scout+ #3) assigned to plan 1 (Kill Starbase)

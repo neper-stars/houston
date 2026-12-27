@@ -27,15 +27,11 @@ type BattlePlan struct {
 // skipped, the host declares the whole order file corrupt and waits for someone to
 // close its error window.
 //
-// There is no method to delete a plan: given a plan without name (which
-// blocks.BattlePlanBlock calls deleted), the host keeps it with an empty or a
-// random name. Replace the plan instead.
-//
 // The default plan cannot attack a single player: this is the "friendly fire"
-// exploit described in reversing_notes/exploits.md.
+// exploit described in reversing_notes/exploits.md. See ForRepairedHost.
 func (f *File) SetBattlePlan(id int, p BattlePlan) error {
 	maxAttack := blocks.AttackPlayerBase + maxPlayers - 1
-	if id == 0 {
+	if id == 0 && !f.repairedHost {
 		maxAttack = blocks.AttackEveryone
 	}
 	if err := errors.Join(
@@ -60,6 +56,19 @@ func (f *File) SetBattlePlan(id int, p BattlePlan) error {
 	}
 	f.add(blocks.BattlePlanBlockType, b.Encode())
 	f.battlePlans = max(f.battlePlans, id+1)
+	return nil
+}
+
+// DeleteBattlePlan removes a battle plan. The plans after it, and those of the
+// fleets, take the number before theirs: the fleets that used it get the plan
+// before it. The default plan cannot be deleted.
+func (f *File) DeleteBattlePlan(id int) error {
+	if err := inRange("battle plan to delete", id, 1, f.battlePlans-1); err != nil {
+		return err
+	}
+	b := blocks.BattlePlanBlock{OwnerPlayerId: f.Player(), PlanId: id, Deleted: true}
+	f.add(blocks.BattlePlanBlockType, b.Encode())
+	f.battlePlans--
 	return nil
 }
 

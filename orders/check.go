@@ -69,6 +69,15 @@ func checkBattlePlanNumbers(s submission) error {
 		if !ok {
 			continue
 		}
+		if plan.Deleted {
+			if plan.PlanId == 0 {
+				return fmt.Errorf("%w: the default battle plan cannot be deleted", ErrInvalidOrder)
+			}
+			if plan.PlanId < plans { // the host ignores the others
+				plans--
+			}
+			continue
+		}
 		if plan.PlanId > plans {
 			return fmt.Errorf("%w: battle plan %d (%q) skips a number, the next new plan must be %d",
 				ErrInvalidOrder, plan.PlanId, plan.Name, plans)

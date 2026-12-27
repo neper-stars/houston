@@ -17,7 +17,6 @@ type BattlePlanEntity struct {
 	PrimaryTarget   int  // Primary target type (0-7)
 	SecondaryTarget int  // Secondary target type (0-7)
 	AttackWho       int  // Attack policy (0-19)
-	Deleted         bool
 
 	// Raw block (preserved for re-encoding)
 	battlePlanBlock *blocks.BattlePlanBlock
@@ -62,7 +61,6 @@ func newBattlePlanEntityFromBlock(bpb *blocks.BattlePlanBlock, source *FileSourc
 		PrimaryTarget:   bpb.PrimaryTarget,
 		SecondaryTarget: bpb.SecondaryTarget,
 		AttackWho:       bpb.AttackWho,
-		Deleted:         bpb.Deleted,
 		battlePlanBlock: bpb,
 	}
 	entity.meta.AddSource(source)

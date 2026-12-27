@@ -119,7 +119,7 @@ type BattlePlanBlock struct {
 	SecondaryTarget int    // Secondary target type (0-7)
 	AttackWho       int    // Attack policy (0-19)
 	Name            string // Plan name
-	Deleted         bool   // True if the block has no name (4 bytes). The host does not delete the plan
+	Deleted         bool   // True for an order that deletes the plan: it only has the owner and the ID
 }
 
 // NewBattlePlanBlock creates a BattlePlanBlock from a GenericBlock
@@ -133,27 +133,24 @@ func NewBattlePlanBlock(b GenericBlock) *BattlePlanBlock {
 
 func (bpb *BattlePlanBlock) decode() {
 	data := bpb.Decrypted
-	if len(data) < 4 {
+	if len(data) < 2 {
 		return
 	}
 
 	word0 := encoding.Read16(data, 0)
-	bpb.OwnerPlayerId = int(word0 & 0x0F) // Bits 0-3
-	bpb.PlanId = int((word0 >> 4) & 0x0F) // Bits 4-7
-	bpb.Tactic = int((word0 >> 8) & 0x0F) // Bits 8-11
-	bpb.DumpCargo = (word0 & 0x8000) != 0 // Bit 15
+	bpb.OwnerPlayerId = int(word0 & 0x0F)          // Bits 0-3
+	bpb.PlanId = int((word0 >> 4) & 0x0F)          // Bits 4-7
+	bpb.Tactic = int((word0 >> 8) & 0x0F)          // Bits 8-11
+	bpb.Deleted = (word0 & battlePlanDeleted) != 0 // Bit 14
+	bpb.DumpCargo = (word0 & 0x8000) != 0          // Bit 15
+	if len(data) < 4 {
+		return
+	}
 
 	word1 := encoding.Read16(data, 2)
 	bpb.PrimaryTarget = int(word1 & 0x0F)          // Bits 0-3
 	bpb.SecondaryTarget = int((word1 >> 4) & 0x0F) // Bits 4-7
 	bpb.AttackWho = int(word1 >> 8)                // Bits 8-15
-
-	// Exactly 4 bytes were documented as a deleted plan. Never seen in our files, and
-	// the host does not delete the plan: it keeps it with an empty or random name.
-	if len(data) == 4 {
-		bpb.Deleted = true
-		return
-	}
 
 	// Decode the plan name
 	if len(data) > 4 {
@@ -165,9 +162,12 @@ func (bpb *BattlePlanBlock) decode() {
 	}
 }
 
+// battlePlanDeleted is the bit of the first word that deletes the plan.
+const battlePlanDeleted = 0x4000
+
 // Encode returns the raw block data bytes (without the 2-byte block header).
 func (bpb *BattlePlanBlock) Encode() []byte {
-	// Build word0: owner (4 bits) | planId (4 bits) | tactic (4 bits) | reserved (3 bits) | dumpCargo (1 bit)
+	// Build word0: owner (4 bits) | planId (4 bits) | tactic (4 bits) | reserved (2 bits) | deleted (1 bit) | dumpCargo (1 bit)
 	var word0 = uint16(bpb.OwnerPlayerId & 0x0F)
 	word0 |= uint16((bpb.PlanId & 0x0F) << 4)
 	word0 |= uint16((bpb.Tactic & 0x0F) << 8)
@@ -180,11 +180,10 @@ func (bpb *BattlePlanBlock) Encode() []byte {
 	word1 |= uint16((bpb.SecondaryTarget & 0x0F) << 4)
 	word1 |= uint16((bpb.AttackWho & 0xFF) << 8)
 
-	// If deleted, only return the 4-byte header
+	// The game only writes the first word of a deleted plan
 	if bpb.Deleted {
-		data := make([]byte, 4)
-		encoding.Write16(data, 0, word0)
-		encoding.Write16(data, 2, word1)
+		data := make([]byte, 2)
+		encoding.Write16(data, 0, word0|battlePlanDeleted)
 		return data
 	}
 

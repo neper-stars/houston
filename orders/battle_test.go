@@ -32,6 +32,35 @@ func TestBattlePlans_Invalid(t *testing.T) {
 	assert.ErrorIs(t, f.SetBattlePlan(16, orders.BattlePlan{Name: "x"}), orders.ErrInvalidOrder)
 }
 
+func TestDeleteBattlePlan(t *testing.T) {
+	f := startOrders(t) // has plans 0 to 4
+	assert.ErrorIs(t, f.DeleteBattlePlan(0), orders.ErrInvalidOrder, "the default plan")
+	assert.ErrorIs(t, f.DeleteBattlePlan(5), orders.ErrInvalidOrder)
+	require.NoError(t, f.DeleteBattlePlan(2))
+	assert.ErrorIs(t, f.UseBattlePlan(scout, 4), orders.ErrInvalidOrder, "one less")
+	require.NoError(t, f.SetBattlePlan(4, orders.BattlePlan{Name: "x"}))
+	require.NoError(t, f.UseBattlePlan(scout, 4))
+}
+
+func TestForRepairedHost(t *testing.T) {
+	f := startOrders(t)
+	f.ForRepairedHost()
+	require.NoError(t, f.SetBattlePlan(0, orders.BattlePlan{Name: "Default", AttackWho: blocks.AttackPlayerBase + 1}))
+}
+
+func TestEngine_DeleteBattlePlan(t *testing.T) {
+	g := newGame(t)
+	gs := g.playTurn(t, func(f *orders.File) {
+		require.NoError(t, f.UseBattlePlan(destroyer, 2))
+		require.NoError(t, f.UseBattlePlan(scout, 4))
+		require.NoError(t, f.DeleteBattlePlan(2))
+	})
+	require.Len(t, gs.BattlePlansByOwner(me), 4)
+	assert.Equal(t, "Kill Starbase", planOf(t, gs, destroyer).Name)
+	assert.Equal(t, "Chicken", planOf(t, gs, scout).Name)
+	assert.Equal(t, "Default", planOf(t, gs, freighter).Name)
+}
+
 func TestEngine_BattlePlans(t *testing.T) {
 	g := newGame(t)
 	raid := orders.BattlePlan{

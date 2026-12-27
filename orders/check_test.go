@@ -46,6 +46,24 @@ func TestCheck_BattlePlanNumbers(t *testing.T) {
 	}
 }
 
+func TestCheck_DeletedBattlePlans(t *testing.T) {
+	m := read(t, "scenario-engine/game.m1") // has plans 0 to 4
+	after := func(deleted, created int) error {
+		f, err := New(m, Registration{})
+		require.NoError(t, err)
+		for _, b := range []blocks.BattlePlanBlock{{PlanId: deleted, Deleted: true}, {PlanId: created, Name: "New"}} {
+			f.add(blocks.BattlePlanBlockType, b.Encode())
+		}
+		x, err := f.Bytes()
+		require.NoError(t, err)
+		return Check(x, m)
+	}
+	assert.NoError(t, after(2, 4))
+	assert.NoError(t, after(9, 5), "nothing to delete")
+	assert.ErrorIs(t, after(2, 5), ErrInvalidOrder)
+	assert.ErrorIs(t, after(0, 4), ErrInvalidOrder, "the default plan")
+}
+
 func TestCheck_AcceptsClientFiles(t *testing.T) {
 	xFile := regexp.MustCompile(`(?i)\.x(\d+)$`)
 	checked := 0

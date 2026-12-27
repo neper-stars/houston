@@ -25,7 +25,7 @@ func FormatBattlePlan(block blocks.Block, index int) string {
 
 	var fields []string
 
-	if len(d) < 4 {
+	if len(d) < 4 && !bpb.Deleted {
 		fields = append(fields, "(block too short)")
 		fieldsSection := FormatFieldsSection(fields, width)
 		return BuildOutput(header, hexSection, fieldsSection)
@@ -43,10 +43,18 @@ func FormatBattlePlan(block blocks.Block, index int) string {
 		TreeBranch, bpb.PlanId))
 	fields = append(fields, fmt.Sprintf("           %s bits8-11: Tactic = %d (%s)",
 		TreeBranch, bpb.Tactic, bpb.TacticName()))
-	fields = append(fields, fmt.Sprintf("           %s bits12-14: reserved",
+	fields = append(fields, fmt.Sprintf("           %s bits12-13: reserved",
 		TreeBranch))
+	fields = append(fields, fmt.Sprintf("           %s bit14: Deleted = %v",
+		TreeBranch, bpb.Deleted))
 	fields = append(fields, fmt.Sprintf("           %s bit15: DumpCargo = %v",
 		TreeEnd, bpb.DumpCargo))
+
+	if bpb.Deleted { // only the first word
+		fields = append(fields, "", "── Summary ──", fmt.Sprintf("  Player %d, Plan #%d: DELETED",
+			bpb.OwnerPlayerId+1, bpb.PlanId))
+		return BuildOutput(header, hexSection, FormatFieldsSection(fields, width))
+	}
 
 	// Bytes 2-3: Word 1 - Targets and AttackWho
 	word1 := encoding.Read16(d, 2)
@@ -66,12 +74,7 @@ func FormatBattlePlan(block blocks.Block, index int) string {
 	fields = append(fields, fmt.Sprintf("           %s bits8-15: AttackWho = %d (%s)",
 		TreeEnd, bpb.AttackWho, attackWhoStr))
 
-	// Check if deleted (4-byte block)
-	if bpb.Deleted {
-		fields = append(fields, "")
-		fields = append(fields, "── Status ──")
-		fields = append(fields, "  DELETED (4-byte block = plan deleted)")
-	} else if len(d) > 4 {
+	if len(d) > 4 {
 		// Name section
 		fields = append(fields, "")
 		fields = append(fields, "── Plan Name ──")
@@ -96,19 +99,14 @@ func FormatBattlePlan(block blocks.Block, index int) string {
 	// Summary
 	fields = append(fields, "")
 	fields = append(fields, "── Summary ──")
-	if bpb.Deleted {
-		fields = append(fields, fmt.Sprintf("  Player %d, Plan #%d: DELETED",
-			bpb.OwnerPlayerId+1, bpb.PlanId))
-	} else {
-		fields = append(fields, fmt.Sprintf("  Player %d, Plan #%d: %q",
-			bpb.OwnerPlayerId+1, bpb.PlanId, bpb.Name))
-		fields = append(fields, fmt.Sprintf("  Tactic: %s", bpb.TacticName()))
-		fields = append(fields, fmt.Sprintf("  Targets: %s / %s",
-			bpb.PrimaryTargetName(), bpb.SecondaryTargetName()))
-		fields = append(fields, fmt.Sprintf("  Attack: %s", attackWhoStr))
-		if bpb.DumpCargo {
-			fields = append(fields, "  Dump Cargo: Yes")
-		}
+	fields = append(fields, fmt.Sprintf("  Player %d, Plan #%d: %q",
+		bpb.OwnerPlayerId+1, bpb.PlanId, bpb.Name))
+	fields = append(fields, fmt.Sprintf("  Tactic: %s", bpb.TacticName()))
+	fields = append(fields, fmt.Sprintf("  Targets: %s / %s",
+		bpb.PrimaryTargetName(), bpb.SecondaryTargetName()))
+	fields = append(fields, fmt.Sprintf("  Attack: %s", attackWhoStr))
+	if bpb.DumpCargo {
+		fields = append(fields, "  Dump Cargo: Yes")
 	}
 
 	fieldsSection := FormatFieldsSection(fields, width)

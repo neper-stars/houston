@@ -74,6 +74,8 @@ type File struct {
 	designs map[designKey]bool // existing designs, true if some still exist
 
 	battlePlans int // number of battle plans, including those created here
+
+	repairedHost bool
 }
 
 // New starts an order file for the turn contained in the player's .m file.
@@ -105,6 +107,11 @@ func New(mFile []byte, reg Registration) (*File, error) {
 	f.readPlayer(blockList[start:])
 	return f, nil
 }
+
+// ForRepairedHost allows the orders that are only refused because of the bugs of
+// the original host. stars-host, the reimplementation in C, has repaired them:
+//   - the default battle plan can attack a single player.
+func (f *File) ForRepairedHost() { f.repairedHost = true }
 
 // readPlayer keeps what limits the designs and battle plans of the player.
 func (f *File) readPlayer(turn []blocks.Block) {

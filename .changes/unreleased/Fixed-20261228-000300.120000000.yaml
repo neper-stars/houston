@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Battle plans: an order that deletes a plan was read as a default plan without name. `BattlePlanBlock.Deleted` is now the bit of the file, and `store.BattlePlanEntity.Deleted` is removed, it was never true'
+time: 2026-12-28T00:03:00.12+01:00
