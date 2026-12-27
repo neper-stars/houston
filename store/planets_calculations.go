@@ -1,6 +1,19 @@
 package store
 
-import "github.com/neper-stars/houston/blocks"
+import (
+	"github.com/neper-stars/houston/blocks"
+	"github.com/neper-stars/houston/data"
+)
+
+// starbasePopulation is how many colonists (in hundreds) of an Alternate Reality race live in each starbase:
+// rglPopMac in the source of Stars!.
+var starbasePopulation = map[int]int{
+	data.HullOrbitalFort:  2500,
+	data.HullSpaceDock:    5000,
+	data.HullSpaceStation: 10000,
+	data.HullUltraStation: 20000,
+	data.HullDeathStar:    30000,
+}
 
 // This file contains planet-related calculations for population, factories, mines, and defenses.
 // These calculations replicate the original Stars! game formulas.
@@ -11,44 +24,30 @@ import "github.com/neper-stars/houston/blocks"
 func (gs *GameStore) MaxPopulation(planet *PlanetEntity, player *PlayerEntity) int {
 	prt := player.PRT
 
-	// AR races can only have population at planets with their own starbases
+	var maxPop int // in file units
 	if prt == blocks.PRTAlternateReality {
+		// These races only live in their own starbases
 		if planet.Owner != player.PlayerNumber || !planet.HasStarbase {
 			return 0
 		}
-		// Max pop = starbase hull capacity × 4 (in file units)
-		// We need the starbase design to get hull capacity
-		if design, ok := gs.StarbaseDesign(player.PlayerNumber, planet.StarbaseDesign); ok {
-			if hull := design.Hull(); hull != nil {
-				// Hull BaseCapacity is stored with an offset of 0x20 in the original
-				// The formula is: (hull.baseCapacity - 0x20) * 4
-				// For simplicity, we use the hull's cargo capacity as a proxy
-				// Note: This may need adjustment based on actual hull data structure
-				// Multiply by 100 to convert from file units to actual colonists
-				return hull.CargoCapacity * 4 * 100
-			}
+		design, ok := gs.StarbaseDesign(player.PlayerNumber, planet.StarbaseDesign)
+		if !ok {
+			return 0
 		}
-		return 0
-	}
-
-	// Standard race calculation (in file units, then converted)
-	pctDesire := gs.PctPlanetDesirability(planet, player)
-
-	var maxPop int
-	if pctDesire < 5 {
-		maxPop = 500 // Minimum for barely habitable (in file units)
+		maxPop = starbasePopulation[design.HullId]
 	} else {
-		maxPop = pctDesire * 100 // Base: 100 file units per % desirability
-	}
-
-	// PRT Modifiers
-	switch prt {
-	case blocks.PRTHyperExpansion:
-		// HE: -50% capacity
-		maxPop -= maxPop / 2
-	case blocks.PRTJackOfAllTrades:
-		// JOAT: +20% capacity
-		maxPop += maxPop / 5
+		pctDesire := gs.PctPlanetDesirability(planet, player)
+		if pctDesire < 5 {
+			maxPop = 500 // Minimum for barely habitable planets
+		} else {
+			maxPop = pctDesire * 100 // 100 file units per % desirability
+		}
+		switch prt {
+		case blocks.PRTHyperExpansion: // -50% capacity
+			maxPop -= maxPop / 2
+		case blocks.PRTJackOfAllTrades: // +20% capacity
+			maxPop += maxPop / 5
+		}
 	}
 
 	// LRT Modifier: OBRM (Only Basic Remote Mining) = +10%
