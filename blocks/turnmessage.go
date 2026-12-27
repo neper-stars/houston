@@ -83,3 +83,10 @@ func (m TurnMessage) GotoFleet() (owner, number int, ok bool) {
 func (m TurnMessage) GotoBattle() (id int, ok bool) {
 	return m.Goto &^ MessageGotoBattleFlag, m.Goto >= MessageGotoBattleFlag && m.Goto != MessageGotoRelations
 }
+
+// GotoPart returns the technology that the message is about: its kind, one of data.Slot... or of the bits after them
+// (0x0400 starbase hull, 0x2000 terraforming, 0x4000 ship hull, 0x8000 planetary), and its number from 0.
+func (m TurnMessage) GotoPart() (kind uint16, item int, ok bool) {
+	word := m.Goto & 0xFFFF
+	return 1 << (word >> 8 & 0xF), word & 0xFF, m.Goto < MessageGotoBattleReport && word&MessageGotoPartFlag == MessageGotoPartFlag
+}
