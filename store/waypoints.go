@@ -29,6 +29,8 @@ type WaypointEntity struct {
 
 	// Task
 	Task int // Task type (0-9)
+	// ValidTask is false when the game does not follow Task
+	ValidTask bool
 
 	// Transport orders (when Task == WaypointTaskTransport)
 	// [0]=Ironium, [1]=Boranium, [2]=Germanium, [3]=Colonists, [4]=Fuel
@@ -122,6 +124,7 @@ func newWaypointEntityFromBlock(wb *blocks.WaypointBlock, fleetOwner, fleetNumbe
 		PatrolWarp:         wb.PatrolWarp,
 		LayMinesTime:       wb.LayMinesTime,
 		PositionObjectType: wb.PositionObjectType,
+		ValidTask:          wb.ValidTask,
 		AdditionalBytes:    wb.AdditionalBytes,
 		waypointBlock:      wb,
 	}
@@ -152,6 +155,7 @@ func newWaypointEntityFromTaskBlock(wtb *blocks.WaypointTaskBlock, fleetOwner, f
 		PatrolWarp:         wtb.PatrolWarp,
 		LayMinesTime:       wtb.LayMinesTime,
 		PositionObjectType: wtb.PositionObjectType,
+		ValidTask:          wtb.ValidTask,
 		AdditionalBytes:    wtb.AdditionalBytes,
 		taskBlock:          wtb,
 	}

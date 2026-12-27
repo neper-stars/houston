@@ -112,7 +112,9 @@ type WaypointBlock struct {
 	PositionObject     int // Object ID at position
 	Warp               int // Warp factor (0-15)
 	WaypointTask       int // Task type (0-9)
-	PositionObjectType int // Type of object at position
+	PositionObjectType int // Type of object at position (WaypointTargetPlanet...)
+	ValidTask          bool
+	NoAutoTrack        bool
 
 	// Transport task orders (when WaypointTask == WaypointTaskTransport)
 	// Each cargo type has an action and value
@@ -150,7 +152,9 @@ func (wb *WaypointBlock) decode() {
 	wb.PositionObject = int(encoding.Read16(data, 4))
 	wb.Warp = int(data[6]&0xFF) >> 4      // Upper nibble
 	wb.WaypointTask = int(data[6] & 0x0F) // Lower nibble
-	wb.PositionObjectType = int(data[7] & 0xFF)
+	wb.PositionObjectType = int(data[7] & 0x0F)
+	wb.ValidTask = data[7]&0x10 != 0
+	wb.NoAutoTrack = data[7]&0x20 != 0
 
 	// Additional bytes for task data
 	if len(data) > 8 {
@@ -207,7 +211,13 @@ func (wb *WaypointBlock) Encode() []byte {
 	encoding.Write16(data, 2, uint16(wb.Y))
 	encoding.Write16(data, 4, uint16(wb.PositionObject))
 	data[6] = byte((wb.Warp&0x0F)<<4) | byte(wb.WaypointTask&0x0F)
-	data[7] = byte(wb.PositionObjectType)
+	data[7] = byte(wb.PositionObjectType & 0x0F)
+	if wb.ValidTask {
+		data[7] |= 0x10
+	}
+	if wb.NoAutoTrack {
+		data[7] |= 0x20
+	}
 
 	// Encode transport orders if this is a Transport task
 	// 5 cargo types × 2 bytes = 10 bytes (Ironium, Boranium, Germanium, Colonists, Fuel)
