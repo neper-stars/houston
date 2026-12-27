@@ -11,6 +11,17 @@ import (
 
 var ErrNoFileHeaderFound = errors.New("no file header found")
 
+// ErrDamagedFile is returned for a file whose content is not what its blocks announce.
+var ErrDamagedFile = errors.New("damaged file")
+
+// RecoverDamaged turns a panic into ErrDamagedFile, for a deferred call. The decoders of blocks trust the
+// lengths and counts found in a file, and read out of bounds when it is damaged or truncated.
+func RecoverDamaged(err *error) {
+	if r := recover(); r != nil {
+		*err = fmt.Errorf("%w: %v", ErrDamagedFile, r)
+	}
+}
+
 type ErrMalformedBlock struct {
 	Msg string
 }
@@ -23,7 +34,8 @@ func (e ErrMalformedBlock) Error() string {
 type FileData []byte
 
 // FileHeader extracts the file header from the raw file data
-func (fd FileData) FileHeader() (*blocks.FileHeader, error) {
+func (fd FileData) FileHeader() (header *blocks.FileHeader, err error) {
+	defer RecoverDamaged(&err)
 	b, err := fd.ParseBlock(0)
 	if err != nil {
 		return nil, err
@@ -72,7 +84,8 @@ func (fd FileData) ParseBlock(offset int) (*blocks.GenericBlock, error) {
 }
 
 // BlockList parses all blocks in the file data and returns them as a list
-func (fd FileData) BlockList() ([]blocks.Block, error) {
+func (fd FileData) BlockList() (list []blocks.Block, err error) {
+	defer RecoverDamaged(&err)
 	var blockList []blocks.Block
 	decryptor := crypto.NewDecryptor()
 

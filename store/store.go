@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/neper-stars/houston/blocks"
+	"github.com/neper-stars/houston/parser"
 )
 
 var (
@@ -79,7 +80,11 @@ func NewWithResolver(resolver ConflictResolver) *GameStore {
 }
 
 // AddFile parses and merges data from a file.
-func (gs *GameStore) AddFile(name string, data []byte) error {
+//
+// A damaged file gives an error (parser.ErrDamagedFile when its content makes no sense), and may leave a part of
+// its content in the store.
+func (gs *GameStore) AddFile(name string, data []byte) (err error) {
+	defer parser.RecoverDamaged(&err)
 	source, err := ParseSource(name, data)
 	if err != nil {
 		return err
