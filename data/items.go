@@ -799,14 +799,14 @@ var Engines = map[int]*Engine{
 		ID: EngineInterspace10, Name: "Interspace-10",
 		Tech: TechRequirements{Propulsion: 11}, Mass: 25, Cost: Cost{60, 18, 25, 10},
 		SafeSpeed: 10, FreeSpeed: 0,
-		FuelPerMg: [11]int{0, 5, 10, 30, 40, 50, 60, 70, 80, 90, 100},
+		FuelPerMg: [11]int{0, 0, 10, 30, 40, 50, 60, 70, 80, 90, 100},
 	},
 	EngineEnigmaPulsar: {
 		ID: EngineEnigmaPulsar, Name: "Enigma Pulsar",
 		Tech: TechRequirements{Energy: 7, Propulsion: 13, Construction: 5, Electronics: 9},
 		Mass: 20, Cost: Cost{40, 12, 15, 11},
 		SafeSpeed: 10, FreeSpeed: 0, BattleSpeed: 1,
-		FuelPerMg: [11]int{0, 0, 0, 0, 0, 0, 0, 65, 75, 85, 95},
+		FuelPerMg: [11]int{0, 0, 0, 0, 0, 0, 65, 75, 85, 95, 105},
 	},
 	EngineTransStar10: {
 		ID: EngineTransStar10, Name: "Trans-Star 10",
@@ -847,8 +847,8 @@ var Engines = map[int]*Engine{
 	EngineGalaxyScoop: {
 		ID: EngineGalaxyScoop, Name: "Galaxy Scoop",
 		Tech: TechRequirements{Energy: 5, Propulsion: 20}, Mass: 8, Cost: Cost{12, 4, 2, 9},
-		SafeSpeed: 10, FreeSpeed: 10,
-		FuelPerMg: [11]int{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+		SafeSpeed: 10, FreeSpeed: 9,
+		FuelPerMg: [11]int{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60},
 	},
 }
 

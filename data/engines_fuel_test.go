@@ -26,6 +26,19 @@ func TestEngines_FuelOfScoops(t *testing.T) {
 	}
 }
 
+// The table of the game.
+func TestEngines_FuelOfRareEngines(t *testing.T) {
+	for engine, want := range map[int][11]int{
+		EngineInterspace10: {0, 0, 10, 30, 40, 50, 60, 70, 80, 90, 100},
+		EngineEnigmaPulsar: {0, 0, 0, 0, 0, 0, 65, 75, 85, 95, 105},
+		EngineGalaxyScoop:  {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 60},
+	} {
+		if got := GetEngine(engine).FuelPerMg; got != want {
+			t.Errorf("%s: %v instead of %v", GetEngine(engine).Name, got, want)
+		}
+	}
+}
+
 // A scoop uses no fuel up to its free speed.
 func TestEngines_FreeSpeed(t *testing.T) {
 	for _, e := range Engines {
