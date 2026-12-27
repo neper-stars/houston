@@ -47,11 +47,11 @@ func (f *File) CreateDesign(number int, d Design) error {
 	return f.writeDesign(key, d, true)
 }
 
-// ChangeDesign replaces a design that was never built.
+// ChangeDesign replaces a design when nothing built with it exists.
 func (f *File) ChangeDesign(number int, d Design) error {
 	key := designKey{data.IsStarbaseHull(d.Hull), number}
-	if built, exists := f.designs[key]; !exists || built {
-		return fmt.Errorf("%w: design %d does not exist or was already built", ErrInvalidOrder, number)
+	if used, exists := f.designs[key]; !exists || used {
+		return fmt.Errorf("%w: design %d does not exist or is in use", ErrInvalidOrder, number)
 	}
 	return f.writeDesign(key, d, false)
 }
@@ -139,9 +139,27 @@ func (f *File) CheckDesign(d Design) error {
 			err = errors.Join(err, fmt.Errorf("%w: slot %d does not accept category %#x", ErrInvalidOrder, i, p.Category))
 		case !f.race.CanUsePart(p.Category, p.ID) || !tech.CanBuildWith(f.tech):
 			err = errors.Join(err, fmt.Errorf("%w: part %d of category %#x not available", ErrInvalidOrder, p.ID, p.Category))
+		case !fits(hull, p):
+			err = errors.Join(err, fmt.Errorf("%w: part %d of category %#x does not fit on a %s", ErrInvalidOrder, p.ID, p.Category, hull.Name))
 		}
 	}
 	return err
+}
+
+// fits is false for the parts that the ship designer refuses on some hulls, whatever their slots. (FTrackSlot and
+// FillBuildPartsLB in buildui.c)
+func fits(hull *data.Hull, p Part) bool {
+	switch {
+	case p.Category == blocks.ItemCategoryEngine && p.ID == data.EngineSettlersDelight:
+		return hull.ID == data.HullMiniColonyShip
+	case p.Category == blocks.ItemCategoryMechanical && p.ID == data.MechOrbitalConstructionModule:
+		return hull.ID == data.HullColonyShip
+	case p.Category == blocks.ItemCategoryElectrical && p.ID == data.ElecTransportCloaking:
+		return !hull.Armed()
+	case p.Category == blocks.ItemCategoryElectrical && (p.ID == data.ElecTachyonDetector || p.ID == data.ElecAntiMatterGenerator):
+		return !hull.IsStarbase
+	}
+	return true
 }
 
 // firstPicture returns the first of the four pictures of a hull. The pictures of

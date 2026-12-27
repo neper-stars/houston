@@ -9,6 +9,7 @@ import (
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/data"
 	"github.com/neper-stars/houston/orders"
+	"github.com/neper-stars/houston/race"
 	"github.com/neper-stars/houston/store"
 )
 
@@ -111,4 +112,38 @@ func partIDs(d *store.DesignEntity) []int {
 		ids = append(ids, item.ItemID)
 	}
 	return ids
+}
+
+func TestPartsOfSomeHulls(t *testing.T) {
+	super, traveler := data.TechRequirements{Energy: 26, Weapons: 26, Propulsion: 26, Construction: 26, Electronics: 26, Biotech: 26}, 7
+	slot := func(category uint16, id int) orders.Part { return orders.Part{Category: category, ID: id, Count: 1} }
+	engine := slot(blocks.ItemCategoryEngine, data.EngineQuickJump5)
+	settlers := slot(blocks.ItemCategoryEngine, data.EngineSettlersDelight)
+	construction := slot(blocks.ItemCategoryMechanical, data.MechOrbitalConstructionModule)
+	cloak := slot(blocks.ItemCategoryElectrical, data.ElecTransportCloaking)
+	generator := slot(blocks.ItemCategoryElectrical, data.ElecAntiMatterGenerator)
+	tests := map[string]struct {
+		race    int
+		hull    int
+		parts   []orders.Part
+		refused bool
+	}{
+		"settlers":               {race.PRTHyperExpansion, data.HullMiniColonyShip, []orders.Part{settlers}, false},
+		"settlers elsewhere":     {race.PRTHyperExpansion, data.HullScout, []orders.Part{settlers}, true},
+		"construction":           {race.PRTAlternateReality, data.HullColonyShip, []orders.Part{engine, construction}, false},
+		"construction elsewhere": {race.PRTAlternateReality, data.HullSmallFreighter, []orders.Part{engine, construction}, true},
+		"cloak":                  {race.PRTSuperStealth, data.HullSmallFreighter, []orders.Part{engine, cloak}, false},
+		"cloak of a warship":     {race.PRTSuperStealth, data.HullDestroyer, []orders.Part{engine, {}, {}, {}, {}, {}, cloak}, true},
+		"generator":              {traveler, data.HullSmallFreighter, []orders.Part{engine, generator}, false},
+		"generator of a base":    {traveler, data.HullSpaceStation, []orders.Part{{}, {}, {}, {}, {}, {}, generator}, true},
+	}
+	for name, test := range tests {
+		f := orders.ForDesigns(super, data.RaceTraits{PRT: test.race})
+		err := f.CheckDesign(orders.Design{Name: "x", Hull: test.hull, Parts: test.parts})
+		if test.refused {
+			assert.ErrorContains(t, err, "does not fit", name)
+		} else {
+			assert.NoError(t, err, name)
+		}
+	}
 }

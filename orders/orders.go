@@ -71,7 +71,7 @@ type File struct {
 
 	tech    data.TechRequirements
 	race    data.RaceTraits
-	designs map[designKey]bool // existing designs, true if some were ever built
+	designs map[designKey]bool // existing designs, true if some still exist
 
 	battlePlans int // number of battle plans, including those created here
 }
@@ -119,7 +119,7 @@ func (f *File) readPlayer(turn []blocks.Block) {
 			}
 		case blocks.DesignBlock:
 			if owner, ok := owners[i]; ok && owner == f.Player() {
-				f.designs[designKey{o.IsStarbase, o.DesignNumber}] = o.TotalBuilt > 0
+				f.designs[designKey{o.IsStarbase, o.DesignNumber}] = o.TotalRemaining > 0
 			}
 		case blocks.BattlePlanBlock:
 			if o.OwnerPlayerId == f.Player() {
