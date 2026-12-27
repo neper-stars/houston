@@ -129,3 +129,14 @@ func TestHullStarbaseFlag(t *testing.T) {
 	assert.NotNil(t, station)
 	assert.True(t, station.IsStarbase, "Space Station should be a starbase")
 }
+
+// The table of the game.
+func TestHulls_Initiative(t *testing.T) {
+	for hull, want := range map[int]int{
+		HullSmallFreighter: 0, HullScout: 1, HullDestroyer: 3, HullBattleship: 10, HullNubian: 2, HullOrbitalFort: 10, HullDeathStar: 18,
+	} {
+		if got := GetHull(hull).Initiative; got != want {
+			t.Errorf("%s: %d instead of %d", GetHull(hull).Name, got, want)
+		}
+	}
+}

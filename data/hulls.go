@@ -180,6 +180,7 @@ type Hull struct {
 	Armor         int
 	FuelCapacity  int
 	CargoCapacity int
+	Initiative    int  // Of the hull alone, the parts add theirs
 	Cost          Cost // Without what it holds, see RaceTraits.TrueHullCost
 	IsStarbase    bool
 	Slots         []HullSlot
@@ -277,7 +278,7 @@ var Hulls = map[int]*Hull{
 	HullScout: {
 		ID: HullScout, Name: "Scout",
 		Cost: Cost{10, 4, 2, 4},
-		Mass: 8, Armor: 20, FuelCapacity: 50, CargoCapacity: 0,
+		Mass: 8, Armor: 20, FuelCapacity: 50, CargoCapacity: 0, Initiative: 1,
 		Slots: []HullSlot{
 			{SlotEngine, 1},
 			{SlotScanner, 1},
@@ -287,7 +288,7 @@ var Hulls = map[int]*Hull{
 	HullFrigate: {
 		ID: HullFrigate, Name: "Frigate",
 		Cost: Cost{12, 4, 2, 4},
-		Mass: 8, Armor: 45, FuelCapacity: 125, CargoCapacity: 0,
+		Mass: 8, Armor: 45, FuelCapacity: 125, CargoCapacity: 0, Initiative: 4,
 		Slots: []HullSlot{
 			{SlotEngine, 1},
 			{SlotScanner, 2},
@@ -298,7 +299,7 @@ var Hulls = map[int]*Hull{
 	HullDestroyer: {
 		ID: HullDestroyer, Name: "Destroyer",
 		Cost: Cost{35, 15, 3, 5},
-		Mass: 30, Armor: 200, FuelCapacity: 280, CargoCapacity: 0,
+		Mass: 30, Armor: 200, FuelCapacity: 280, CargoCapacity: 0, Initiative: 3,
 		Slots: []HullSlot{
 			{SlotEngine, 1},
 			{SlotWeapon, 1},
@@ -312,7 +313,7 @@ var Hulls = map[int]*Hull{
 	HullCruiser: {
 		ID: HullCruiser, Name: "Cruiser",
 		Cost: Cost{85, 40, 5, 8},
-		Mass: 90, Armor: 700, FuelCapacity: 600, CargoCapacity: 0,
+		Mass: 90, Armor: 700, FuelCapacity: 600, CargoCapacity: 0, Initiative: 5,
 		Slots: []HullSlot{
 			{SlotEngine, 2},
 			{SlotShieldElecMech, 1},
@@ -326,7 +327,7 @@ var Hulls = map[int]*Hull{
 	HullBattleCruiser: {
 		ID: HullBattleCruiser, Name: "Battle Cruiser",
 		Cost: Cost{120, 55, 8, 12},
-		Mass: 120, Armor: 1000, FuelCapacity: 1400, CargoCapacity: 0,
+		Mass: 120, Armor: 1000, FuelCapacity: 1400, CargoCapacity: 0, Initiative: 5,
 		Slots: []HullSlot{
 			{SlotEngine, 2},
 			{SlotShieldElecMech, 2},
@@ -340,7 +341,7 @@ var Hulls = map[int]*Hull{
 	HullBattleship: {
 		ID: HullBattleship, Name: "Battleship",
 		Cost: Cost{225, 120, 25, 20},
-		Mass: 222, Armor: 2000, FuelCapacity: 2800, CargoCapacity: 0,
+		Mass: 222, Armor: 2000, FuelCapacity: 2800, CargoCapacity: 0, Initiative: 10,
 		Slots: []HullSlot{
 			{SlotEngine, 4},
 			{SlotScannerElecMech, 1},
@@ -358,7 +359,7 @@ var Hulls = map[int]*Hull{
 	HullDreadnought: {
 		ID: HullDreadnought, Name: "Dreadnought",
 		Cost: Cost{275, 140, 30, 25},
-		Mass: 250, Armor: 4500, FuelCapacity: 4500, CargoCapacity: 0,
+		Mass: 250, Armor: 4500, FuelCapacity: 4500, CargoCapacity: 0, Initiative: 10,
 		Slots: []HullSlot{
 			{SlotEngine, 5},
 			{SlotShieldArmor, 4},
@@ -378,7 +379,7 @@ var Hulls = map[int]*Hull{
 	HullPrivateer: {
 		ID: HullPrivateer, Name: "Privateer",
 		Cost: Cost{50, 50, 3, 2},
-		Mass: 65, Armor: 150, FuelCapacity: 650, CargoCapacity: 250,
+		Mass: 65, Armor: 150, FuelCapacity: 650, CargoCapacity: 250, Initiative: 3,
 		Slots: []HullSlot{
 			{SlotEngine, 1},
 			{SlotShieldArmor, 2},
@@ -390,7 +391,7 @@ var Hulls = map[int]*Hull{
 	HullRogue: {
 		ID: HullRogue, Name: "Rogue",
 		Cost: Cost{60, 80, 5, 5},
-		Mass: 75, Armor: 450, FuelCapacity: 2250, CargoCapacity: 500,
+		Mass: 75, Armor: 450, FuelCapacity: 2250, CargoCapacity: 500, Initiative: 4,
 		Slots: []HullSlot{
 			{SlotEngine, 2},
 			{SlotShieldArmor, 3},
@@ -406,7 +407,7 @@ var Hulls = map[int]*Hull{
 	HullGalleon: {
 		ID: HullGalleon, Name: "Galleon",
 		Cost: Cost{105, 70, 5, 5},
-		Mass: 125, Armor: 900, FuelCapacity: 2500, CargoCapacity: 1000,
+		Mass: 125, Armor: 900, FuelCapacity: 2500, CargoCapacity: 1000, Initiative: 4,
 		Slots: []HullSlot{
 			{SlotEngine, 4},
 			{SlotShieldArmor, 2},
@@ -587,7 +588,7 @@ var Hulls = map[int]*Hull{
 	HullNubian: {
 		ID: HullNubian, Name: "Nubian",
 		Cost: Cost{150, 75, 12, 12},
-		Mass: 100, Armor: 5000, FuelCapacity: 5000, CargoCapacity: 0,
+		Mass: 100, Armor: 5000, FuelCapacity: 5000, CargoCapacity: 0, Initiative: 2,
 		Slots: []HullSlot{
 			{SlotEngine, 3},
 			{SlotGeneralPurpose, 3},
@@ -607,7 +608,7 @@ var Hulls = map[int]*Hull{
 	HullMiniMorph: {
 		ID: HullMiniMorph, Name: "Mini Morph",
 		Cost: Cost{100, 30, 8, 8},
-		Mass: 70, Armor: 250, FuelCapacity: 400, CargoCapacity: 150,
+		Mass: 70, Armor: 250, FuelCapacity: 400, CargoCapacity: 150, Initiative: 2,
 		Slots: []HullSlot{
 			{SlotEngine, 2},
 			{SlotGeneralPurpose, 3},
@@ -621,7 +622,7 @@ var Hulls = map[int]*Hull{
 	HullMetaMorph: {
 		ID: HullMetaMorph, Name: "Meta Morph",
 		Cost: Cost{120, 50, 12, 12},
-		Mass: 85, Armor: 500, FuelCapacity: 700, CargoCapacity: 300,
+		Mass: 85, Armor: 500, FuelCapacity: 700, CargoCapacity: 300, Initiative: 2,
 		Slots: []HullSlot{
 			{SlotEngine, 3},
 			{SlotGeneralPurpose, 8},
@@ -637,7 +638,7 @@ var Hulls = map[int]*Hull{
 	HullOrbitalFort: {
 		ID: HullOrbitalFort, Name: "Orbital Fort",
 		Cost: Cost{80, 24, 0, 34},
-		Mass: 0, Armor: 100, FuelCapacity: 0, CargoCapacity: 0,
+		Mass: 0, Armor: 100, FuelCapacity: 0, CargoCapacity: 0, Initiative: 10,
 		IsStarbase: true,
 		Slots: []HullSlot{
 			{SlotOrbitalElec, 1},
@@ -650,7 +651,7 @@ var Hulls = map[int]*Hull{
 	HullSpaceDock: {
 		ID: HullSpaceDock, Name: "Space Dock",
 		Cost: Cost{200, 40, 10, 50},
-		Mass: 0, Armor: 250, FuelCapacity: 0, CargoCapacity: 200,
+		Mass: 0, Armor: 250, FuelCapacity: 0, CargoCapacity: 200, Initiative: 12,
 		IsStarbase: true,
 		Slots: []HullSlot{
 			{SlotOrbitalElec, 1},
@@ -666,7 +667,7 @@ var Hulls = map[int]*Hull{
 	HullSpaceStation: {
 		ID: HullSpaceStation, Name: "Space Station",
 		Cost: Cost{1200, 240, 160, 500},
-		Mass: 0, Armor: 500, FuelCapacity: 0, CargoCapacity: 65535,
+		Mass: 0, Armor: 500, FuelCapacity: 0, CargoCapacity: 65535, Initiative: 14,
 		IsStarbase: true,
 		Slots: []HullSlot{
 			{SlotOrbitalElec, 1},
@@ -686,7 +687,7 @@ var Hulls = map[int]*Hull{
 	HullUltraStation: {
 		ID: HullUltraStation, Name: "Ultra Station",
 		Cost: Cost{1200, 240, 160, 600},
-		Mass: 0, Armor: 1000, FuelCapacity: 0, CargoCapacity: 65535,
+		Mass: 0, Armor: 1000, FuelCapacity: 0, CargoCapacity: 65535, Initiative: 16,
 		IsStarbase: true,
 		Slots: []HullSlot{
 			{SlotOrbitalElec, 1},
@@ -710,7 +711,7 @@ var Hulls = map[int]*Hull{
 	HullDeathStar: {
 		ID: HullDeathStar, Name: "Death Star",
 		Cost: Cost{1500, 240, 160, 700},
-		Mass: 0, Armor: 1500, FuelCapacity: 0, CargoCapacity: 65535,
+		Mass: 0, Armor: 1500, FuelCapacity: 0, CargoCapacity: 65535, Initiative: 18,
 		IsStarbase: true,
 		Slots: []HullSlot{
 			{SlotOrbitalElec, 1},
