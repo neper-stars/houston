@@ -152,8 +152,9 @@ func (psb *PlayerScoresBlock) Encode() []byte {
 }
 
 // SaveAndSubmitBlock represents save and submit action (Type 46)
-// This block marks a turn as submitted and carries the default zip production
-// template (ZIPPRODQ1) that gets copied to the player's data.
+// This block carries the default zip production template (ZIPPRODQ1) that gets
+// copied to the player's data. The original only writes it when the template
+// changed (FWriteLogFile): a turn is marked as submitted in the file header.
 //
 // Structure (variable size, up to 26 bytes):
 //
@@ -246,7 +247,11 @@ func (ssb *SaveAndSubmitBlock) Encode() []byte {
 	if ssb.Decrypted != nil {
 		return ssb.Decrypted
 	}
-	return ssb.Data
+	if ssb.Data != nil {
+		return ssb.Data
+	}
+	// A new empty template: the host only copies the bytes that it gets
+	return []byte{0, 0}
 }
 
 // FileHashBlock represents player registration data (Type 9)

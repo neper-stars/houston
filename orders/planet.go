@@ -25,6 +25,9 @@ const (
 	maxQueueCount = 1020 // largest quantity the game interface accepts
 	maxQueueItem  = 0x3F
 
+	// MaxTemplateItems is how many lines the template of new colonies can have.
+	MaxTemplateItems = 12
+
 	maxDestinationID = 0x3FF - 1 // 10 bits, 0 means none
 	minPacketWarp    = 5
 	maxPacketWarp    = 16
@@ -100,5 +103,25 @@ func (f *File) Production(planetID int, items []blocks.QueueItem) error {
 	}
 	b := blocks.ProductionQueueChangeBlock{PlanetId: planetID, Items: items}
 	f.add(blocks.ProductionQueueChangeBlockType, b.Encode())
+	return nil
+}
+
+// NewColonies replaces the default production template: what the host puts in the
+// queue of each planet that the player colonizes or invades from now on. The items
+// are only automatic ones. LeftoverToResearch is the setting of these planets.
+func (f *File) NewColonies(leftoverToResearch bool, items []blocks.ZipProdQueueItem) error {
+	if err := inRange("items of the template", len(items), 0, MaxTemplateItems); err != nil {
+		return err
+	}
+	for _, it := range items {
+		if err := errors.Join(
+			inRange("template item", int(it.ItemType), 0, blocks.ProductionItemAutoPackets),
+			inRange("template quantity", int(it.Quantity), 1, maxQueueCount),
+		); err != nil {
+			return err
+		}
+	}
+	b := blocks.SaveAndSubmitBlock{ZipProd: blocks.ZipProdQueue{NoResearch: leftoverToResearch, Items: items}}
+	f.add(blocks.SaveAndSubmitBlockType, b.Encode())
 	return nil
 }

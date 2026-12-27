@@ -217,14 +217,13 @@ const (
 	// Tracks various scoring metrics for victory condition evaluation.
 	PlayerScoresBlockType // 45
 
-	// SaveAndSubmitBlockType (46) marks a turn as submitted.
-	// Indicates the player has finished their turn and submitted orders.
+	// SaveAndSubmitBlockType (46) changes the default zip production template.
+	// It does not mark the turn as submitted: the file header does.
 	//
-	// This block is also used to carry zip production order data:
-	//   - When present in .x files, contains the default zip prod template
+	//   - Only present in .x files when the player changed the template
 	//   - Format: variable size (2 + 2*itemCount bytes)
-	//     - Byte 0: Flags (purpose TBD, usually 0x00)
-	//     - Byte 1: Number of items (0-7, for 7 auto-build item types)
+	//     - Byte 0: 1 when only leftover resources go to research
+	//     - Byte 1: Number of items (0-12)
 	//     - Bytes 2+: Item data, 2 bytes per item as uint16 LE:
 	//         - Low 6 bits: Item ID (0=AutoMines, 1=AutoFactories, etc.)
 	//         - High 10 bits: Count (0-1023)

@@ -48,7 +48,7 @@
 | 43 | ObjectBlock                     | Minefields, packets, wormholes, MT              |
 | 44 | RenameFleetBlock                |                                                 |
 | 45 | PlayerScoresBlock               | Score, victory conditions met, winner           |
-| 46 | SaveAndSubmitBlock              | Turn submission                                 |
+| 46 | SaveAndSubmitBlock              | Default production template, for new colonies    |
 
 ---
 

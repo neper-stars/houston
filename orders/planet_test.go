@@ -1,6 +1,8 @@
 package orders_test
 
 import (
+	"os"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -8,6 +10,7 @@ import (
 
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/orders"
+	"github.com/neper-stars/houston/parser"
 	"github.com/neper-stars/houston/store"
 )
 
@@ -88,4 +91,52 @@ func TestEngine_Production(t *testing.T) {
 	require.True(t, ok)
 	require.Len(t, queue.Items, 1, "the mines are finished, factories remain")
 	assert.Equal(t, blocks.ProductionItemFactory, queue.Items[0].ItemId)
+}
+
+func TestEngine_NewColonies(t *testing.T) {
+	g := newGame(t)
+	items := []blocks.ZipProdQueueItem{
+		{ItemType: uint16(blocks.ProductionItemAutoFactories), Quantity: 10},
+		{ItemType: uint16(blocks.ProductionItemAutoMines), Quantity: 1020},
+	}
+	gs := g.playTurn(t, func(f *orders.File) { require.NoError(t, f.NewColonies(true, items)) })
+	assert.Equal(t, items, playerBlock(t, gs).ZipProdDefault.Items)
+	assert.True(t, playerBlock(t, gs).ZipProdDefault.NoResearch)
+
+	gs = g.playTurn(t, func(f *orders.File) { require.NoError(t, f.NewColonies(false, nil)) })
+	assert.Empty(t, playerBlock(t, gs).ZipProdDefault.Items, "an empty template replaces the other one")
+	assert.False(t, playerBlock(t, gs).ZipProdDefault.NoResearch)
+}
+
+func TestNewColonies(t *testing.T) {
+	m, err := os.ReadFile("../testdata/scenario-engine/game.m1")
+	require.NoError(t, err)
+	mine := blocks.ZipProdQueueItem{Quantity: 1}
+	for name, items := range map[string][]blocks.ZipProdQueueItem{
+		"13 lines":      slices.Repeat([]blocks.ZipProdQueueItem{mine}, 13),
+		"not automatic": {{ItemType: uint16(blocks.ProductionItemFactory), Quantity: 1}},
+		"none":          {{}},
+		"too many":      {{Quantity: 1021}},
+	} {
+		assert.Error(t, newOrders(t, m).NewColonies(false, items), name)
+	}
+
+	for name, items := range map[string][]blocks.ZipProdQueueItem{"empty": {}, "12 lines": slices.Repeat([]blocks.ZipProdQueueItem{mine}, 12)} {
+		f := newOrders(t, m)
+		require.NoError(t, f.NewColonies(false, items), name)
+		x, err := f.Bytes()
+		require.NoError(t, err)
+		require.NoError(t, orders.Check(x, m), name)
+		list, err := parser.FileData(x).BlockList()
+		require.NoError(t, err)
+		found := 0
+		for _, b := range list {
+			if b, ok := b.(blocks.SaveAndSubmitBlock); ok {
+				found++
+				assert.Equal(t, items, b.ZipProd.Items, name)
+				assert.Len(t, b.ZipProd.RawBytes, 2+2*len(items), name)
+			}
+		}
+		assert.Equal(t, 1, found, name)
+	}
 }
