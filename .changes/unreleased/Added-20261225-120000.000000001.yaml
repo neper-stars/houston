@@ -1,3 +1,0 @@
-kind: Added
-body: 'Scores: `PlayerScoresBlock` and `store.StoredScore` tell which victory conditions a player meets (`ConditionsMet`) and whether the player wins (`Winner`)'
-time: 2026-12-25T12:00:00.000000001+01:00

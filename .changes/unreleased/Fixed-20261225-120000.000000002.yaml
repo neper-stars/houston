@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Scores: the rank of a player in a `.m` file was read as a turn number, so a score of the history file could replace the current one. `Rank` is now the rank, and `Turn` the turn of the score'
-time: 2026-12-25T12:00:00.000000002+01:00
