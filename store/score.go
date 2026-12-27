@@ -620,11 +620,8 @@ func (d *DesignEntity) calculateSpeed(engineID, engineCount, thrusters, halfThru
 	speed := baseWarp - 4 + thrusters + (halfThrusters+1)/2
 
 	// Mass penalty: (mass / 70) / engineCount
-	// In score context, we only use hull empty weight
-	if hull := d.Hull(); hull != nil {
-		massPenalty := (hull.Mass / 70) / engineCount
-		speed -= massPenalty
-	}
+	// In score context, without cargo
+	speed -= (d.Mass() / 70) / engineCount
 
 	// Clamp to 0-8
 	if speed > 8 {

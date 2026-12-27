@@ -1,7 +1,6 @@
 package visibility
 
 import (
-	"github.com/neper-stars/houston/data"
 	"github.com/neper-stars/houston/store"
 )
 
@@ -80,70 +79,9 @@ func GetDetectionDetails(observer, target *store.FleetEntity, gs *store.GameStor
 	return result
 }
 
-// FleetCloaking calculates a fleet's cloaking percentage.
-// This implements the Stars! cloaking formula:
-//  1. Calculate total cloak units (sum of ship cloak units × ship count)
-//  2. Divide by total fleet mass to get cloak/kT
-//  3. Apply piecewise linear curve to get percentage (max 98%)
-//
-// Special handling for PRTs with intrinsic cloaking (e.g., SS):
-//   - All ships have intrinsic cloaking (SS: 75%)
-//   - Additional cloaking devices can increase this further
-//   - If CargoAffectsCloak is false, cargo doesn't count toward mass
+// FleetCloaking returns the cloaking of a fleet, from 0 to 0.98: see store.FleetEntity.CloakPercent.
 func FleetCloaking(fleet *store.FleetEntity, gs *store.GameStore) float64 {
-	// Get PRT data for owner
-	var prt *data.PRT
-	if player, ok := gs.Player(fleet.Owner); ok {
-		prt = data.GetPRT(player.PRT)
-	}
-
-	// Get total cloak units from equipped devices
-	totalCloakUnits := fleet.GetCloakUnits(gs)
-
-	// Calculate equipment-based cloaking
-	var equipmentCloak float64
-	if totalCloakUnits > 0 {
-		var fleetMass int64
-		if prt != nil && !prt.CargoAffectsCloak {
-			// PRT where cargo doesn't count toward cloaking mass (e.g., SS)
-			fleetMass = fleetMassWithoutCargo(fleet, gs)
-		} else {
-			fleetMass = fleet.GetTotalMass(gs)
-		}
-
-		if fleetMass > 0 {
-			cloakPerKT := float64(totalCloakUnits) / float64(fleetMass)
-			equipmentCloak = CloakPerKTToPercent(cloakPerKT)
-		}
-	}
-
-	// Check for intrinsic cloaking from PRT
-	if prt != nil && prt.IntrinsicCloakPercent > 0 {
-		intrinsicCloak := prt.IntrinsicCloakPercent
-		if equipmentCloak > 0 {
-			// Stack intrinsic with equipment cloaking: combined = 1 - (1 - intrinsic) * (1 - equip)
-			return 1.0 - (1.0-intrinsicCloak)*(1.0-equipmentCloak)
-		}
-		return intrinsicCloak
-	}
-
-	return equipmentCloak
-}
-
-// fleetMassWithoutCargo calculates fleet mass excluding cargo.
-// Used for SS PRT where cargo doesn't affect cloaking.
-func fleetMassWithoutCargo(fleet *store.FleetEntity, gs *store.GameStore) int64 {
-	var total int64
-	designs := fleet.GetDesigns(gs)
-	for _, info := range designs {
-		if info.Design != nil {
-			hull := info.Design.Hull()
-			if hull != nil {
-				total += int64(hull.Mass) * int64(info.Count)
-			}
-		}
-	}
-	return total
+	return float64(fleet.CloakPercent(gs)) / 100
 }
 
 // FleetScannerRange returns the best normal and penetrating scanner ranges for a fleet.

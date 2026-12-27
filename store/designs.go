@@ -204,72 +204,133 @@ func (d *DesignEntity) ItemsByCategory(category uint16) []EquippedItem {
 	return items
 }
 
-// GetCloakPercent returns the total cloaking units for this design.
-// Cloaking sources include:
-// - Electrical: Transport Cloaking (300, freighters only), Stealth (70), Super-Stealth (140), Ultra-Stealth (540)
-// - Shields: Shadow Shield (70)
-// - Armor: Depleted Neutronium (50)
-// - Scanners: Chameleon Scanner (40)
-// The returned value is "cloak units" which get weighted by ship mass in fleet calculations.
-func (d *DesignEntity) GetCloakPercent() int {
+// Mass returns the mass of a ship of this design, without cargo: its hull and its parts.
+func (d *DesignEntity) Mass() int {
 	if d.designBlock == nil {
 		return 0
 	}
-
-	totalCloak := 0
-	isFreighter := d.isFreighterHull()
-
-	for _, slot := range d.designBlock.Slots {
-		if slot.Count == 0 {
-			continue
-		}
-
-		itemID := slot.ItemId + 1
-		count := slot.Count
-
-		switch slot.Category {
-		case blocks.ItemCategoryElectrical:
-			elec := data.GetElectrical(itemID)
-			if elec == nil || elec.CloakPercent == 0 {
-				continue
-			}
-			// Transport Cloaking only works on freighter hulls
-			if itemID == data.ElecTransportCloaking && !isFreighter {
-				continue
-			}
-			totalCloak += elec.CloakPercent * count
-
-		case blocks.ItemCategoryShield:
-			shield := data.GetShield(itemID)
-			if shield != nil && shield.CloakPercent > 0 {
-				totalCloak += shield.CloakPercent * count
-			}
-
-		case blocks.ItemCategoryArmor:
-			armor := data.GetArmor(itemID)
-			if armor != nil && armor.CloakPercent > 0 {
-				totalCloak += armor.CloakPercent * count
-			}
-
-		case blocks.ItemCategoryScanner:
-			scanner := data.GetScanner(itemID)
-			if scanner != nil && scanner.CloakPercent > 0 {
-				totalCloak += scanner.CloakPercent * count
-			}
-		}
+	if len(d.designBlock.Slots) == 0 && d.designBlock.Mass > 0 {
+		return d.designBlock.Mass // of others: the file has the mass instead of the parts
 	}
-
-	return totalCloak
+	total := 0
+	if hull := d.Hull(); hull != nil {
+		total = hull.Mass
+	}
+	for _, item := range d.EquippedItems() {
+		total += partMass(item.Category, item.ItemID) * item.Count
+	}
+	return total
 }
 
-// isFreighterHull returns true if this design uses a freighter hull.
-func (d *DesignEntity) isFreighterHull() bool {
-	switch d.HullId {
-	case data.HullSmallFreighter, data.HullMediumFreighter,
-		data.HullLargeFreighter, data.HullSuperFreighter:
-		return true
+func partMass(category uint16, id int) int {
+	switch category {
+	case blocks.ItemCategoryEngine:
+		if p := data.GetEngine(id); p != nil {
+			return p.Mass
+		}
+	case blocks.ItemCategoryScanner:
+		if p := data.GetScanner(id); p != nil {
+			return p.Mass
+		}
+	case blocks.ItemCategoryShield:
+		if p := data.GetShield(id); p != nil {
+			return p.Mass
+		}
+	case blocks.ItemCategoryArmor:
+		if p := data.GetArmor(id); p != nil {
+			return p.Mass
+		}
+	case blocks.ItemCategoryBeamWeapon:
+		if p := data.GetBeamWeapon(id); p != nil {
+			return p.Mass
+		}
+	case blocks.ItemCategoryTorpedo:
+		if p := data.GetTorpedo(id); p != nil {
+			return p.Mass
+		}
+	case blocks.ItemCategoryBomb:
+		if p := data.GetBomb(id); p != nil {
+			return p.Mass
+		}
+	case blocks.ItemCategoryMiningRobot:
+		if p := data.GetMiningRobot(id); p != nil {
+			return p.Mass
+		}
+	case blocks.ItemCategoryMineLayer:
+		if p := data.GetMineLayer(id); p != nil {
+			return p.Mass
+		}
+	case blocks.ItemCategoryOrbital:
+		if p := data.GetOrbital(id); p != nil {
+			return p.Mass
+		}
+	case blocks.ItemCategoryElectrical:
+		if p := data.GetElectrical(id); p != nil {
+			return p.Mass
+		}
+	case blocks.ItemCategoryMechanical:
+		if p := data.GetMechanical(id); p != nil {
+			return p.Mass
+		}
 	}
-	return false
+	return 0
+}
+
+// GetCloakPercent returns the cloak units of a ship of this design, not a percentage: see FleetEntity.CloakPercent.
+func (d *DesignEntity) GetCloakPercent() int {
+	total := 0
+	for _, item := range d.EquippedItems() {
+		total += cloakUnits(item.Category, item.ItemID) * item.Count
+	}
+	return total
+}
+
+// cloakUnits follows CPtsCloakFromLphs in the source of Stars!. The parts of the Mystery Trader have some too.
+func cloakUnits(category uint16, id int) int {
+	switch category {
+	case blocks.ItemCategoryElectrical:
+		if p := data.GetElectrical(id); p != nil {
+			return p.CloakPercent
+		}
+	case blocks.ItemCategoryScanner:
+		if p := data.GetScanner(id); p != nil {
+			return p.CloakPercent
+		}
+	case blocks.ItemCategoryArmor:
+		if id == data.ArmorMegaPolyShell {
+			return 40
+		}
+		if p := data.GetArmor(id); p != nil {
+			return p.CloakPercent
+		}
+	case blocks.ItemCategoryShield:
+		if id == data.ShieldLangstonShell {
+			return 20
+		}
+		if p := data.GetShield(id); p != nil {
+			return p.CloakPercent
+		}
+	case blocks.ItemCategoryMechanical:
+		if id == data.MechMultiCargoPod {
+			return 20
+		}
+	case blocks.ItemCategoryBeamWeapon:
+		if id == data.BeamMultiContainedMunition {
+			return 20
+		}
+	case blocks.ItemCategoryEngine:
+		if id == data.EngineEnigmaPulsar {
+			return 20
+		}
+	case blocks.ItemCategoryMiningRobot:
+		switch id {
+		case data.MiningAlien:
+			return 60
+		case data.MiningOrbitalAdj:
+			return 50
+		}
+	}
+	return 0
 }
 
 // HasCloak returns true if this design has any cloaking device.

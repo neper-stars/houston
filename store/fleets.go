@@ -317,16 +317,7 @@ func (f *FleetEntity) GetTotalMass(gs *GameStore) int64 {
 	}
 
 	// Otherwise calculate from designs
-	var total int64
-	designs := f.GetDesigns(gs)
-	for _, info := range designs {
-		if info.Design != nil {
-			hull := info.Design.Hull()
-			if hull != nil {
-				total += int64(hull.Mass) * int64(info.Count)
-			}
-		}
-	}
+	total := f.massOfShips(gs)
 
 	// Add cargo mass (minerals + population)
 	total += f.ironium + f.boranium + f.germanium
@@ -366,16 +357,56 @@ func (f *FleetEntity) GetTachyonCount(gs *GameStore) int {
 	return total
 }
 
-// GetCloakUnits returns the total cloaking units for the fleet.
-// This is the sum of (ship_cloak_units × ship_count) for all ships in the fleet.
-func (f *FleetEntity) GetCloakUnits(gs *GameStore) int {
-	total := 0
-	designs := f.GetDesigns(gs)
-	for _, info := range designs {
-		if info.Design != nil {
-			cloakUnits := info.Design.GetCloakPercent()
-			total += cloakUnits * info.Count
-		}
+func (f *FleetEntity) massOfShips(gs *GameStore) int64 {
+	var total int64
+	for _, info := range f.GetDesigns(gs) {
+		total += int64(info.Design.Mass()) * int64(info.Count)
 	}
 	return total
+}
+
+// stealthUnits are the cloak units of each ship of a Super Stealth race.
+const stealthUnits = 300
+
+// CloakPercent returns how much of a scanner's range the fleet takes away, from 0 to 98, before tachyon detectors:
+// PctCloakFromLpfl in the source of Stars!. The units of each ship count in proportion to its mass, and the cargo
+// dilutes them, except for a Super Stealth race.
+func (f *FleetEntity) CloakPercent(gs *GameStore) int {
+	player, ok := gs.Player(f.Owner)
+	stealth := ok && player.PRT == blocks.PRTSuperStealth
+	var units int64
+	for _, info := range f.GetDesigns(gs) {
+		each := info.Design.GetCloakPercent()
+		if stealth {
+			each += stealthUnits
+		}
+		units += int64(each) * int64(info.Design.Mass()) * int64(info.Count)
+	}
+	mass := f.massOfShips(gs)
+	if !stealth {
+		mass += f.ironium + f.boranium + f.germanium + f.population/100
+	}
+	if units == 0 || mass == 0 {
+		return 0
+	}
+	return cloakCurve(int(units / mass))
+}
+
+// cloakCurve converts cloak units per kT to percents. More units bring less and less.
+func cloakCurve(units int) int {
+	switch {
+	case units <= 100:
+		return units / 2
+	case units <= 300:
+		return 50 + (units-100)/8
+	case units <= 612:
+		return 75 + (units-300)/24
+	case units <= 1124:
+		return 88 + (units-612)/64
+	case units < 1380:
+		return 96
+	case units < 1612:
+		return 97
+	}
+	return 98
 }
