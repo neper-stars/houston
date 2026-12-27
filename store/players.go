@@ -213,6 +213,15 @@ func (p *PlayerEntity) HasLRT(lrtBitmask uint16) bool {
 	return (p.LRT & lrtBitmask) != 0
 }
 
+// Traits returns what limits the hulls and parts of the player, and changes what they cost.
+func (p *PlayerEntity) Traits() data.RaceTraits {
+	traits := data.RaceTraits{PRT: p.PRT, LRT: p.LRT}
+	if p.playerBlock != nil {
+		traits.MTItems = p.playerBlock.MTItems
+	}
+	return traits
+}
+
 // Byte7 values for player status.
 // These are derived from TotalHost's StarsAI.pl implementation.
 const (

@@ -1,0 +1,3 @@
+kind: Added
+body: Cost of hulls, and what a race pays for parts, hulls and designs (`Hull.Cost`, `RaceTraits.TruePartCost`, `TrueHullCost`, `DesignEntity.Cost`)
+time: 2026-12-27T15:21:33.267189415+01:00

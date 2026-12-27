@@ -204,6 +204,18 @@ func (d *DesignEntity) ItemsByCategory(category uint16) []EquippedItem {
 	return items
 }
 
+// Cost returns what its owner pays for the design. It needs their technology: only the player of the file has it.
+// From UpdateShdefCost of the original.
+func (d *DesignEntity) Cost(owner *PlayerEntity) data.Cost {
+	race := owner.Traits()
+	cost, _ := race.TrueHullCost(d.HullId, owner.Tech)
+	for _, item := range d.EquippedItems() {
+		part, _ := race.TruePartCost(item.Category, item.ItemID, owner.Tech)
+		cost = cost.Plus(part.Times(item.Count))
+	}
+	return cost
+}
+
 // Mass returns the mass of a ship of this design, without cargo: its hull and its parts.
 func (d *DesignEntity) Mass() int {
 	if d.designBlock == nil {
