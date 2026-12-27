@@ -12,6 +12,7 @@ const (
 	maxCoordinate      = 0xFFFF
 	maxObjectID        = 0xFFFF
 	maxTransportAmount = 0xFFF
+	maxPatrolWarp      = 10
 	maxWaypoint        = 127 // some blocks only have 7 bits for the index
 )
 
@@ -50,6 +51,8 @@ type Task struct {
 	kind      int
 	param     int
 	years     int // of mine laying: 0 if there is none
+	warp      int // of a patrol: 0 for automatic
+	recipient int // player who gets the fleet
 	transport [blocks.TransportCargoTypeCount]blocks.TransportOrder
 }
 
@@ -60,6 +63,8 @@ var (
 	RemoteMine = Task{kind: blocks.WaypointTaskRemoteMining}
 	MergeFleet = Task{kind: blocks.WaypointTaskMergeFleet}
 	ScrapFleet = Task{kind: blocks.WaypointTaskScrapFleet}
+	// Route sends the fleet along the routes of the planets
+	Route = Task{kind: blocks.WaypointTaskRoute}
 )
 
 // Transport loads and unloads cargo. The index of an order is the type of
@@ -77,9 +82,19 @@ func LayMines(years int) Task {
 }
 
 // Patrol intercepts enemy fleets. The range is 0 for 50 light years, 1 for 100
-// and so on, or blocks.PatrolRangeAnyEnemy.
+// and so on, or blocks.PatrolRangeAnyEnemy. The game chooses the speed.
 func Patrol(patrolRange int) Task {
-	return Task{kind: blocks.WaypointTaskPatrol, param: patrolRange}
+	return PatrolAt(patrolRange, 0)
+}
+
+// PatrolAt is Patrol with the warp to intercept with, 0 for the choice of the game.
+func PatrolAt(patrolRange, warp int) Task {
+	return Task{kind: blocks.WaypointTaskPatrol, param: patrolRange, warp: warp}
+}
+
+// TransferFleet gives the fleet to another player.
+func TransferFleet(player int) Task {
+	return Task{kind: blocks.WaypointTaskTransfer, recipient: player}
 }
 
 func (f *File) checkFleet(number int) error {
@@ -105,7 +120,12 @@ func (f *File) waypoint(fleet, index int, to Target, warp int, task Task) (*bloc
 		inRange("y", to.Y, 0, maxCoordinate),
 		inRange("warp", warp, 0, blocks.WarpStargate),
 		inRange("patrol range", task.param, 0, blocks.PatrolRangeAnyEnemy),
+		inRange("patrol warp", task.warp, 0, maxPatrolWarp),
+		inRange("player who gets the fleet", task.recipient, 0, maxPlayers-1),
 	)
+	if task.kind == blocks.WaypointTaskTransfer && task.recipient == f.Player() {
+		err = errors.Join(err, fmt.Errorf("%w: fleet given to its owner", ErrInvalidOrder))
+	}
 	if task.kind == blocks.WaypointTaskLayMines {
 		err = errors.Join(err, inRange("years of mine laying", task.years, 1, Forever))
 	}
@@ -117,6 +137,14 @@ func (f *File) waypoint(fleet, index int, to Target, warp int, task Task) (*bloc
 	}
 	if err != nil {
 		return nil, err
+	}
+	// What the task has besides its orders: the game counts the years from 0
+	parameter := max(task.years-1, 0)
+	switch task.kind {
+	case blocks.WaypointTaskPatrol:
+		parameter = task.warp
+	case blocks.WaypointTaskTransfer:
+		parameter = blocks.StoredTransferRecipient(task.recipient, f.Player())
 	}
 	if to.kind == blocks.WaypointTargetDeepSpace {
 		to.id = index // this is what the real client writes
@@ -135,7 +163,7 @@ func (f *File) waypoint(fleet, index int, to Target, warp int, task Task) (*bloc
 		ValidTask:       true,
 		TransportOrders: task.transport,
 		PatrolRange:     task.param,
-		SubTaskIndex:    max(task.years-1, 0), // the game counts from 0
+		SubTaskIndex:    parameter,
 	}, nil
 }
 

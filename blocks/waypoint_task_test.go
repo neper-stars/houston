@@ -21,4 +21,5 @@ func TestWaypointBlock_TaskDetails(t *testing.T) {
 	assert.Equal(t, 3, waypoint(WaypointTaskPatrol, 7, 0, 3).PatrolRange)
 	assert.Equal(t, 0, waypoint(WaypointTaskPatrol).PatrolRange)
 	assert.Equal(t, 4, waypoint(WaypointTaskLayMines, 4, 0).LayMinesTime)
+	assert.Equal(t, 2, waypoint(WaypointTaskTransfer, 2, 0).TransferTo)
 }

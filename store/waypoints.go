@@ -40,6 +40,8 @@ type WaypointEntity struct {
 	PatrolRange  int
 	PatrolWarp   int
 	LayMinesTime int
+	// TransferTo is the player who gets the fleet, when Task == WaypointTaskTransfer
+	TransferTo int
 
 	PositionObjectType int // Kind of PositionObject: blocks.WaypointTargetPlanet...
 
@@ -123,6 +125,7 @@ func newWaypointEntityFromBlock(wb *blocks.WaypointBlock, fleetOwner, fleetNumbe
 		PatrolRange:        wb.PatrolRange,
 		PatrolWarp:         wb.PatrolWarp,
 		LayMinesTime:       wb.LayMinesTime,
+		TransferTo:         blocks.TransferRecipient(wb.TransferTo, fleetOwner),
 		PositionObjectType: wb.PositionObjectType,
 		ValidTask:          wb.ValidTask,
 		AdditionalBytes:    wb.AdditionalBytes,
@@ -154,6 +157,7 @@ func newWaypointEntityFromTaskBlock(wtb *blocks.WaypointTaskBlock, fleetOwner, f
 		PatrolRange:        wtb.PatrolRange,
 		PatrolWarp:         wtb.PatrolWarp,
 		LayMinesTime:       wtb.LayMinesTime,
+		TransferTo:         blocks.TransferRecipient(wtb.TransferTo, fleetOwner),
 		PositionObjectType: wtb.PositionObjectType,
 		ValidTask:          wtb.ValidTask,
 		AdditionalBytes:    wtb.AdditionalBytes,

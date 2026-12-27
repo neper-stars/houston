@@ -129,6 +129,9 @@ type WaypointBlock struct {
 	// Years of mine laying - 1, 5 or more = until another order (when WaypointTask == WaypointTaskLayMines)
 	LayMinesTime int
 
+	// Player who gets the fleet (when WaypointTask == WaypointTaskTransfer): see TransferRecipient
+	TransferTo int
+
 	AdditionalBytes []byte // Variable-length additional data for tasks
 }
 
@@ -192,7 +195,26 @@ func (wb *WaypointBlock) decode() {
 		wb.PatrolWarp, wb.PatrolRange = word(8), word(10)
 	case WaypointTaskLayMines:
 		wb.LayMinesTime = word(8)
+	case WaypointTaskTransfer:
+		wb.TransferTo = word(8)
 	}
+}
+
+// TransferRecipient converts between the player who gets a fleet and the number the files have for
+// them: the owner of the fleet is not counted.
+func TransferRecipient(stored, owner int) (player int) {
+	if stored >= owner {
+		return stored + 1
+	}
+	return stored
+}
+
+// StoredTransferRecipient is the inverse of TransferRecipient.
+func StoredTransferRecipient(player, owner int) (stored int) {
+	if player > owner {
+		return player - 1
+	}
+	return player
 }
 
 // Encode returns the raw block data bytes (without the 2-byte block header).

@@ -201,3 +201,27 @@ func taskOf(o blocks.WaypointChangeTaskBlock) orders.Task {
 		return orders.NoTask
 	}
 }
+
+// The number of the player who gets a fleet does not count the one who gives it.
+func TestPatrolWarpAndTransferFleet(t *testing.T) {
+	const giver = 1
+	f := startOrdersOf(t, giver)
+	home := orders.AtPlanet(homeworld, homeX, homeY)
+	require.NoError(t, f.ChangeWaypoint(0, 0, home, 0, orders.PatrolAt(3, 8)))
+	for _, to := range []int{0, 2, 15} {
+		require.NoError(t, f.ChangeWaypoint(0, 0, home, 0, orders.TransferFleet(to)))
+	}
+	require.ErrorIs(t, f.ChangeWaypoint(0, 0, home, 0, orders.TransferFleet(giver)), orders.ErrInvalidOrder)
+	require.ErrorIs(t, f.ChangeWaypoint(0, 0, home, 0, orders.PatrolAt(3, 11)), orders.ErrInvalidOrder)
+
+	var stored []int
+	for _, b := range written(t, f) {
+		change, ok := b.(blocks.WaypointChangeTaskBlock)
+		require.True(t, ok)
+		stored = append(stored, change.SubTaskIndex)
+	}
+	assert.Equal(t, []int{8, 0, 1, 14}, stored)
+	for i, to := range []int{0, 2, 15} {
+		assert.Equal(t, to, blocks.TransferRecipient(stored[i+1], giver))
+	}
+}
