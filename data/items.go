@@ -926,6 +926,7 @@ type Armor struct {
 	Mass         int
 	Cost         Cost
 	ArmorValue   int
+	ShieldValue  int // Some armors are shields too
 	CloakPercent int // Cloaking percentage (for Depleted Neutronium)
 }
 
@@ -964,7 +965,7 @@ var Armors = map[int]*Armor{
 	ArmorFieldedKelarium: {
 		ID: ArmorFieldedKelarium, Name: "Fielded Kelarium",
 		Tech: TechRequirements{Energy: 4, Construction: 10}, Mass: 50, Cost: Cost{28, 10, 0, 2},
-		ArmorValue: 175,
+		ArmorValue: 175, ShieldValue: 50,
 	},
 	ArmorDepletedNeutronium: {
 		ID: ArmorDepletedNeutronium, Name: "Depleted Neutronium",
@@ -980,7 +981,7 @@ var Armors = map[int]*Armor{
 		ID: ArmorMegaPolyShell, Name: "Mega Poly Shell",
 		Tech: TechRequirements{Energy: 14, Construction: 14, Electronics: 14, Biotech: 6},
 		Mass: 20, Cost: Cost{65, 18, 6, 6},
-		ArmorValue: 400,
+		ArmorValue: 400, ShieldValue: 100,
 	},
 	ArmorValanium: {
 		ID: ArmorValanium, Name: "Valanium",

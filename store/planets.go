@@ -69,6 +69,8 @@ type PlanetEntity struct {
 
 	// Starbase design slot (if HasStarbase)
 	StarbaseDesign int
+	// StarbaseDamage is the damage of its armor, in 1/500. Only known for our planets.
+	StarbaseDamage int
 
 	// Mass driver of the starbase: destination (planet ID + 1, 0 = none) and speed of the packets (0 = none)
 	MassDriverDest int
@@ -262,6 +264,7 @@ func newPlanetEntityFromBlock(pb *blocks.PartialPlanetBlock, source *FileSource)
 		// Population in Stars! files is stored in 100s of colonists
 		Population:     pb.Population * 100,
 		StarbaseDesign: pb.StarbaseDesign,
+		StarbaseDamage: pb.StarbaseDamage,
 		MassDriverDest: pb.MassDriverDest,
 		MassDriverWarp: pb.MassDriverWarp,
 		RouteTarget:    pb.RouteTarget,

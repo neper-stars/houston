@@ -1,0 +1,3 @@
+kind: Added
+body: 'Starbases: damage of the armor (`PlanetEntity.StarbaseDamage`), armor and shields with the traits of the race (`DesignEntity.ArmorFor`, `ShieldsFor`), and mass driver (`DesignEntity.MassDriver`)'
+time: 2026-12-27T15:33:32.77073418+01:00

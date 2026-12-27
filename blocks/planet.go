@@ -88,6 +88,7 @@ type PartialPlanetBlock struct {
 	// Starbase (if HasStarbase)
 	StarbaseDesign     int    // Design number 0-15
 	StarbaseBytes      []byte // Full starbase data (4 bytes for full planet)
+	StarbaseDamage     int    // Damage of the armor of the starbase, in 1/500 (0-500), only for full planets
 	MassDriverDest     int    // Mass driver destination planet (display ID, 0 = none)
 	MassDriverDestZero bool   // True if destination is explicitly planet 0 vs no destination
 	MassDriverWarp     int    // Speed of the packets, 0 without destination
@@ -260,6 +261,7 @@ func (pb *PartialPlanetBlock) decode(isPlanet bool) {
 			pb.StarbaseBytes = make([]byte, 4)
 			copy(pb.StarbaseBytes, data[index:index+4])
 			pb.StarbaseDesign = int(data[index] & 0x0F)
+			pb.StarbaseDamage = int(encoding.Read16(data, index) >> 4)
 			// Bytes 2-3: mass driver destination (display ID, bits 0-9)
 			// and speed of the packets - 4 (bits 10-13)
 			driver := int(encoding.Read16(data, index+2))

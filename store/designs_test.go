@@ -228,3 +228,33 @@ func TestDesignEntity_Capabilities(t *testing.T) {
 		assert.True(t, hasScanner, "Scout should have scanner")
 	})
 }
+
+// What the original shows for the starbases of these players, in their first year.
+func TestDesignEntity_Starbase(t *testing.T) {
+	for name, want := range map[string]struct{ armor, shields, driver int }{
+		"scenario-basic/game.m1": {500, 1120, 0}, // Regenerating Shields
+		"scenario-basic/game.m2": {500, 800, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			data, err := os.ReadFile("../testdata/" + name)
+			require.NoError(t, err)
+			gs := store.New()
+			require.NoError(t, gs.AddFile(name, data))
+			for _, planet := range gs.AllPlanets() {
+				if !planet.HasStarbase || planet.Population == 0 {
+					continue
+				}
+				design, ok := gs.StarbaseDesign(planet.Owner, planet.StarbaseDesign)
+				require.True(t, ok)
+				owner, ok := gs.Player(planet.Owner)
+				require.True(t, ok)
+				assert.Equal(t, want.armor, design.ArmorFor(owner))
+				assert.Equal(t, want.shields, design.ShieldsFor(owner))
+				warp, double := design.MassDriver()
+				assert.Equal(t, want.driver, warp)
+				assert.False(t, double)
+				assert.Zero(t, planet.StarbaseDamage)
+			}
+		})
+	}
+}

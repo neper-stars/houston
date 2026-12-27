@@ -414,7 +414,8 @@ func (d *DesignEntity) GetEngine() *data.Engine {
 }
 
 // GetTotalShieldValue returns the total shield strength for this design.
-// This is the sum of (shield value * count) for all equipped shields.
+// This is the sum of (shield value * count) for all equipped shields, and for the armors that are shields too.
+// See ShieldsFor for what the race of the owner adds.
 func (d *DesignEntity) GetTotalShieldValue() int {
 	if d.designBlock == nil {
 		return 0
@@ -422,21 +423,68 @@ func (d *DesignEntity) GetTotalShieldValue() int {
 
 	total := 0
 	for _, slot := range d.designBlock.Slots {
-		if slot.Count == 0 || slot.Category != blocks.ItemCategoryShield {
-			continue
-		}
-
-		shield := data.GetShield(slot.ItemId + 1)
-		if shield != nil {
-			total += shield.ShieldValue * slot.Count
+		switch slot.Category {
+		case blocks.ItemCategoryShield:
+			if shield := data.GetShield(slot.ItemId + 1); shield != nil {
+				total += shield.ShieldValue * slot.Count
+			}
+		case blocks.ItemCategoryArmor:
+			if armor := data.GetArmor(slot.ItemId + 1); armor != nil {
+				total += armor.ShieldValue * slot.Count
+			}
 		}
 	}
 	return total
 }
 
+// ShieldsFor is GetTotalShieldValue with the traits of the owner: Regenerating Shields are 40% stronger.
+// (DpShieldOfShdef in util.c)
+func (d *DesignEntity) ShieldsFor(owner *PlayerEntity) int {
+	total := d.GetTotalShieldValue()
+	if owner.HasLRT(blocks.LRTRegeneratingShields) {
+		total += total * 2 / 5
+	}
+	return min(total, 0xFFFF)
+}
+
+// MassDriver returns the warp of the best mass driver, 0 without any. double is true when there are two of them: they
+// throw one warp faster without danger. (IWarpMAFromLppl in planet.c)
+func (d *DesignEntity) MassDriver() (warp int, double bool) {
+	if d.designBlock == nil {
+		return 0, false
+	}
+	for _, slot := range d.designBlock.Slots {
+		if slot.Count == 0 || slot.Category != blocks.ItemCategoryOrbital {
+			continue
+		}
+		driver := data.GetOrbital(slot.ItemId + 1)
+		switch {
+		case driver == nil || !driver.IsMassDriver || driver.WarpSpeed < warp:
+		case driver.WarpSpeed == warp:
+			double = true
+		default:
+			warp, double = driver.WarpSpeed, false
+		}
+	}
+	return warp, double
+}
+
 // GetTotalArmorValue returns the total armor for this design.
-// This includes hull armor plus equipped armor items.
+// This includes hull armor plus equipped armor items. See ArmorFor for what the race of the owner changes.
 func (d *DesignEntity) GetTotalArmorValue() int {
+	return d.totalArmor(1)
+}
+
+// ArmorFor is GetTotalArmorValue with the traits of the owner: with Regenerating Shields, the armor items are worth
+// half. (UpdateShdefCost in util.c)
+func (d *DesignEntity) ArmorFor(owner *PlayerEntity) int {
+	if owner.HasLRT(blocks.LRTRegeneratingShields) {
+		return d.totalArmor(2)
+	}
+	return d.totalArmor(1)
+}
+
+func (d *DesignEntity) totalArmor(armorDivisor int) int {
 	total := 0
 
 	// Base hull armor
@@ -456,7 +504,7 @@ func (d *DesignEntity) GetTotalArmorValue() int {
 
 		armor := data.GetArmor(slot.ItemId + 1)
 		if armor != nil {
-			total += armor.ArmorValue * slot.Count
+			total += armor.ArmorValue * slot.Count / armorDivisor
 		}
 	}
 

@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`DesignEntity.GetTotalShieldValue` counts the shields of Fielded Kelarium and Mega Poly Shell'
+time: 2026-12-27T15:33:32.820524607+01:00
