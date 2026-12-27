@@ -47,6 +47,7 @@ func TestTerraformedHabitabilityValue_OriginalGame(t *testing.T) {
 // "Your colonists will grow by up to ... per year if you colonize ...": the messages
 // of the game about new planets, from the screens in testdata.
 func TestFoundPlanets_OriginalGame(t *testing.T) {
+	const rounding = 0.001 // of the floats: the game shows two exact decimals
 	gs := store.New()
 	for _, name := range []string{"game.xy", "game.m1"} {
 		raw, err := os.ReadFile("../testdata/scenario-message-complex/batch2/" + name)
@@ -64,9 +65,9 @@ func TestFoundPlanets_OriginalGame(t *testing.T) {
 	}
 	require.Contains(t, growth, "Astair")
 	assert.LessOrEqual(t, growth["Astair"][0], 0.0, "not habitable yet")
-	assert.InDelta(t, 9.20, growth["Astair"][1], 0.001, "with terraforming")
+	assert.InDelta(t, 9.20, growth["Astair"][1], rounding, "with terraforming")
 	require.Contains(t, growth, "Sphere")
-	assert.InDelta(t, 3.80, growth["Sphere"][0], 0.001, "habitable")
+	assert.InDelta(t, 3.80, growth["Sphere"][0], rounding, "habitable")
 }
 
 func TestTerraformAbility(t *testing.T) {

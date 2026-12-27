@@ -68,8 +68,14 @@ func (p *PlanetEntity) TerraformedEnvironment(player *PlayerEntity) Environment 
 	return best
 }
 
+// Terraforming never moves a factor to the ends of the internal scale (0-100).
+const (
+	minTerraformed = 1
+	maxTerraformed = 99
+)
+
 // terraform moves a factor towards the ideal of the race. The limit counts from
-// the original value, not from the present one, and never goes beyond 1 or 99.
+// the original value, not from the present one.
 // From FCanTerraformLppl and PctPlanetOptValue of the original.
 func terraform(current, original, ability, ideal int) int {
 	switch {
@@ -77,11 +83,11 @@ func terraform(current, original, ability, ideal int) int {
 		return current
 	case current > ideal:
 		if limit := original - ability; limit < current {
-			return max(limit, 1, ideal)
+			return max(limit, minTerraformed, ideal)
 		}
 	case current < ideal:
 		if limit := original + ability; limit > current {
-			return min(limit, 99, ideal)
+			return min(limit, maxTerraformed, ideal)
 		}
 	}
 	return current
