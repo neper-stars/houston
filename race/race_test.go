@@ -267,8 +267,8 @@ func TestRabbitoid(t *testing.T) {
 	}
 
 	// Check leftover points
-	if r.LeftoverPointsOn != LeftoverMineralConcentration {
-		t.Errorf("expected LeftoverMineralConcentration, got %d", r.LeftoverPointsOn)
+	if r.LeftoverPointsOn != LeftoverDefenses {
+		t.Errorf("expected LeftoverDefenses, got %d", r.LeftoverPointsOn)
 	}
 }
 
@@ -324,8 +324,8 @@ func TestInsectoid(t *testing.T) {
 	}
 
 	// Check leftover points
-	if r.LeftoverPointsOn != LeftoverMines {
-		t.Errorf("expected LeftoverMines, got %d", r.LeftoverPointsOn)
+	if r.LeftoverPointsOn != LeftoverMineralConcentration {
+		t.Errorf("expected LeftoverMineralConcentration, got %d", r.LeftoverPointsOn)
 	}
 }
 
@@ -629,7 +629,7 @@ func TestRandom(t *testing.T) {
 		}
 
 		// Check leftover points
-		if r.LeftoverPointsOn < LeftoverSurfaceMinerals || r.LeftoverPointsOn > LeftoverMineralConcentration {
+		if r.LeftoverPointsOn < LeftoverSurfaceMinerals || r.LeftoverPointsOn > LeftoverDefenses {
 			t.Errorf("LeftoverPointsOn %d out of range", r.LeftoverPointsOn)
 		}
 

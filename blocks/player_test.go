@@ -316,11 +316,10 @@ func TestPlayerBlockConstants(t *testing.T) {
 
 	// Leftover points spending options
 	assert.Equal(t, 0, SpendLeftoverSurfaceMinerals)
-	assert.Equal(t, 1, SpendLeftoverMining)
-	assert.Equal(t, 2, SpendLeftoverDefenses)
+	assert.Equal(t, 1, SpendLeftoverMineralConcentrations)
+	assert.Equal(t, 2, SpendLeftoverMines)
 	assert.Equal(t, 3, SpendLeftoverFactories)
-	assert.Equal(t, 4, SpendLeftoverMineralAlchemy)
-	assert.Equal(t, 5, SpendLeftoverResearch)
+	assert.Equal(t, 4, SpendLeftoverDefenses)
 
 	// Stored relation values
 	assert.Equal(t, 0, StoredRelationNeutral)

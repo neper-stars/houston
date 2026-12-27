@@ -109,12 +109,11 @@ const (
 
 // Leftover points spending options
 const (
-	SpendLeftoverSurfaceMinerals = 0
-	SpendLeftoverMining          = 1
-	SpendLeftoverDefenses        = 2
-	SpendLeftoverFactories       = 3
-	SpendLeftoverMineralAlchemy  = 4
-	SpendLeftoverResearch        = 5
+	SpendLeftoverSurfaceMinerals       = 0
+	SpendLeftoverMineralConcentrations = 1
+	SpendLeftoverMines                 = 2
+	SpendLeftoverFactories             = 3
+	SpendLeftoverDefenses              = 4
 )
 
 // HashedPass is a 4-byte clump
@@ -298,7 +297,7 @@ type PlayerBlock struct {
 	ExpensiveTechStartsAt3 bool // Expensive tech starts at level 3
 	FactoriesCost1LessGerm bool // Factories cost 1 less germanium
 
-	// Leftover points spending preference (0-5)
+	// Leftover points spending preference (0-4)
 	SpendLeftoverPoints int
 
 	// Research settings

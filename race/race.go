@@ -117,10 +117,10 @@ type LeftoverPointsOption int
 
 const (
 	LeftoverSurfaceMinerals LeftoverPointsOption = iota
+	LeftoverMineralConcentration
 	LeftoverMines
 	LeftoverFactories
 	LeftoverDefenses
-	LeftoverMineralConcentration
 )
 
 // Research cost levels
@@ -198,7 +198,7 @@ func Humanoid() *Race {
 //   - 20% growth rate (fast breeding)
 //   - Efficient factories (10/9/17, less germanium), standard mines (10/9/10)
 //   - Cheap propulsion/biotech research, expensive energy/weapons
-//   - 32 advantage points to spend on mineral concentration
+//   - 32 advantage points to spend on defenses
 func Rabbitoid() *Race {
 	return &Race{
 		SingularName: "Rabbitoid",
@@ -237,7 +237,7 @@ func Rabbitoid() *Race {
 		ResearchBiotech:      ResearchCostLess,     // 50% less expensive
 		TechsStartHigh:       false,
 
-		LeftoverPointsOn: LeftoverMineralConcentration,
+		LeftoverPointsOn: LeftoverDefenses,
 	}
 }
 
@@ -251,7 +251,7 @@ func Rabbitoid() *Race {
 //   - 10% growth rate
 //   - Standard factories, efficient mines (9 output, 10 cost, 6 count)
 //   - Cheap energy/weapons/propulsion/construction, expensive biotech
-//   - 43 advantage points to spend on mining
+//   - 43 advantage points to spend on mineral concentrations
 func Insectoid() *Race {
 	return &Race{
 		SingularName: "Insectoid",
@@ -292,7 +292,7 @@ func Insectoid() *Race {
 		ResearchBiotech:      ResearchCostExtra,    // 75% more expensive
 		TechsStartHigh:       false,
 
-		LeftoverPointsOn: LeftoverMines,
+		LeftoverPointsOn: LeftoverMineralConcentration,
 	}
 }
 

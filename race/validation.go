@@ -222,7 +222,7 @@ func Validate(r *Race, finalize ...bool) []ValidationError {
 	validateResearchCost("ResearchBiotech", r.ResearchBiotech)
 
 	// LeftoverPointsOn validation
-	if r.LeftoverPointsOn < LeftoverSurfaceMinerals || r.LeftoverPointsOn > LeftoverMineralConcentration {
+	if r.LeftoverPointsOn < LeftoverSurfaceMinerals || r.LeftoverPointsOn > LeftoverDefenses {
 		errors = append(errors, ValidationError{
 			Field:   "LeftoverPointsOn",
 			Message: "invalid leftover points allocation option",
