@@ -6,7 +6,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/orders"
+	"github.com/neper-stars/houston/parser"
 	"github.com/neper-stars/houston/store"
 )
 
@@ -54,4 +56,33 @@ func TestTransferCargo_Invalid(t *testing.T) {
 	assert.ErrorIs(t, f.TransferCargo(freighter, orders.AtPoint(1, 1), orders.Cargo{Ironium: 1}), orders.ErrInvalidOrder)
 	assert.ErrorIs(t, f.TransferCargo(freighter, atHome, orders.Cargo{Ironium: 40000}), orders.ErrInvalidOrder)
 	assert.Zero(t, f.Len())
+}
+
+func TestGiveMinerals(t *testing.T) {
+	f := startOrders(t)
+	const them = me + 1
+	theirs := orders.AtFleet(them, 3, homeX, homeY)
+	require.NoError(t, f.GiveMinerals(homeworld, theirs, 5, 0, 300))
+	x, err := f.Bytes()
+	require.NoError(t, err)
+	list, err := parser.FileData(x).BlockList()
+	require.NoError(t, err)
+	found := 0
+	for _, b := range list {
+		if b, ok := b.(blocks.ManualMediumLoadUnloadTaskBlock); ok {
+			found++
+			assert.Equal(t, homeworld, b.FleetNumber)
+			assert.Equal(t, blocks.WaypointTargetPlanet, b.SourceType())
+			assert.Equal(t, them<<9|3, b.TargetNumber)
+			assert.Equal(t, blocks.WaypointTargetFleet, b.TargetType())
+			assert.Equal(t, []int{-5, 0, -300, 0, 0}, []int{b.Ironium, b.Boranium, b.Germanium, b.Colonists, b.Fuel})
+		}
+	}
+	assert.Equal(t, 1, found)
+
+	assert.ErrorIs(t, f.GiveMinerals(homeworld, theirs, 0, 0, 0), orders.ErrInvalidOrder)
+	assert.ErrorIs(t, f.GiveMinerals(homeworld, theirs, -1, 0, 0), orders.ErrInvalidOrder)
+	assert.ErrorIs(t, f.GiveMinerals(homeworld, atHome, 1, 0, 0), orders.ErrInvalidOrder)
+	assert.ErrorIs(t, f.GiveMinerals(homeworld, orders.AtFleet(me, freighter, homeX, homeY), 1, 0, 0), orders.ErrInvalidOrder)
+	assert.Equal(t, 1, f.Len())
 }

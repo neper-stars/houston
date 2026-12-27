@@ -20,13 +20,9 @@ type Cargo struct {
 // into the fleet, negative ones are given to the target.
 func (f *File) TransferCargo(fleet int, with Target, cargo Cargo) error {
 	c := blocks.CargoTransfer{
+		FleetNumber:  fleetID(f.Player(), fleet),
 		TargetNumber: with.id,
 		TaskByte:     blocks.CargoTransferTaskByte(with.kind),
-		Ironium:      cargo.Ironium,
-		Boranium:     cargo.Boranium,
-		Germanium:    cargo.Germanium,
-		Colonists:    cargo.Colonists,
-		Fuel:         cargo.Fuel,
 	}
 	err := f.checkFleet(fleet)
 	switch with.kind {
@@ -39,6 +35,30 @@ func (f *File) TransferCargo(fleet int, with Target, cargo Cargo) error {
 		err = errors.Join(err, fmt.Errorf("%w: cargo transfer without planet or fleet", ErrInvalidOrder))
 	}
 
+	return f.transfer(c, cargo, err)
+}
+
+// GiveMinerals gives minerals of a planet right now to a fleet of another
+// player in orbit. What the fleet cannot hold stays on the planet.
+func (f *File) GiveMinerals(planet int, to Target, ironium, boranium, germanium int) error {
+	err := errors.Join(
+		inRange("planet", planet, 0, maxPlanetID), inRange("target fleet", to.id, 0, maxFleetNumber), inRange("target owner", to.owner, 0, 15),
+		inRange("ironium", ironium, 0, maxTransfer), inRange("boranium", boranium, 0, maxTransfer), inRange("germanium", germanium, 0, maxTransfer),
+	)
+	if to.kind != blocks.WaypointTargetFleet || to.owner == f.Player() {
+		err = errors.Join(err, fmt.Errorf("%w: minerals not given to a fleet of another player", ErrInvalidOrder))
+	}
+	c := blocks.CargoTransfer{
+		FleetNumber:  planet,
+		TargetNumber: fleetID(to.owner, to.id),
+		TaskByte:     to.kind<<4 | blocks.WaypointTargetPlanet,
+	}
+	return f.transfer(c, Cargo{Ironium: -ironium, Boranium: -boranium, Germanium: -germanium}, err)
+}
+
+// transfer adds the amounts, in the smallest block that can have them.
+func (f *File) transfer(c blocks.CargoTransfer, cargo Cargo, err error) error {
+	c.Ironium, c.Boranium, c.Germanium, c.Colonists, c.Fuel = cargo.Ironium, cargo.Boranium, cargo.Germanium, cargo.Colonists, cargo.Fuel
 	small := true
 	for i, amount := range []int{cargo.Ironium, cargo.Boranium, cargo.Germanium, cargo.Colonists, cargo.Fuel} {
 		err = errors.Join(err, inRange("cargo amount", amount, -maxTransfer, maxTransfer))
@@ -56,7 +76,6 @@ func (f *File) TransferCargo(fleet int, with Target, cargo Cargo) error {
 		return err
 	}
 
-	c.FleetNumber = fleetID(f.Player(), fleet)
 	if small {
 		b := blocks.ManualSmallLoadUnloadTaskBlock{CargoTransfer: c}
 		f.add(blocks.ManualSmallLoadUnloadTaskBlockType, b.Encode())

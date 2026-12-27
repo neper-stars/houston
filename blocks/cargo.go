@@ -9,9 +9,9 @@ import (
 //
 // Format:
 //
-//	Bytes 0-1: Fleet ID
+//	Bytes 0-1: Fleet ID, or the ID of the planet that gives to a fleet of another player
 //	Bytes 2-3: Target ID (planet or fleet)
-//	Byte 4:    Object types: target in bits 4-7, first fleet in bits 0-3
+//	Byte 4:    Object types: target in bits 4-7, first one in bits 0-3
 //	           (1=planet, 2=fleet, same values as the waypoint targets)
 //	Byte 5:    Bitmask of the cargo types that follow
 //	           (bit 0=Ironium, 1=Boranium, 2=Germanium, 3=Colonists, 4=Fuel)
@@ -82,6 +82,12 @@ func (c *CargoTransfer) encode(amountSize int) []byte {
 		}
 	}
 	return data
+}
+
+// SourceType returns WaypointTargetFleet, or WaypointTargetPlanet when
+// FleetNumber is the ID of a planet.
+func (c *CargoTransfer) SourceType() int {
+	return c.TaskByte & 0xF
 }
 
 // TargetType returns WaypointTargetPlanet or WaypointTargetFleet.
