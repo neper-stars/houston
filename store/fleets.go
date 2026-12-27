@@ -1,8 +1,6 @@
 package store
 
 import (
-	"fmt"
-
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/data"
 )
@@ -102,7 +100,7 @@ func (f *FleetEntity) SetDirty() {
 
 // Name returns the fleet's display name.
 // If the fleet has a custom name, returns that.
-// Otherwise generates "{designName} #{fleetNumber+1}" or "Fleet #{fleetNumber+1}".
+// Otherwise generates it as the game does, see blocks.DefaultFleetName.
 func (f *FleetEntity) Name() string {
 	if f.HasCustomName {
 		return f.CustomName
@@ -111,10 +109,13 @@ func (f *FleetEntity) Name() string {
 	if f.PrimaryDesign != nil {
 		designName = f.PrimaryDesign.Name
 	}
-	if designName == "" {
-		return fmt.Sprintf("Fleet #%d", f.FleetNumber+1)
+	designs := 0
+	for _, count := range f.ShipCounts {
+		if count > 0 {
+			designs++
+		}
 	}
-	return fmt.Sprintf("%s #%d", designName, f.FleetNumber+1)
+	return blocks.DefaultFleetName(designName, designs, f.FleetNumber)
 }
 
 // TotalShips returns the total number of ships in the fleet.
@@ -278,16 +279,6 @@ func newFleetEntityFromBlock(fb *blocks.PartialFleetBlock, source *FileSource) *
 	}
 	entity.meta.AddSource(source)
 	return entity
-}
-
-// getPrimaryDesignSlot returns the first (lowest) design slot set in the ShipTypes bitmask.
-func getPrimaryDesignSlot(shipTypes uint16) int {
-	for i := 0; i < 16; i++ {
-		if (shipTypes & (1 << i)) != 0 {
-			return i
-		}
-	}
-	return -1
 }
 
 // GetDesigns returns all designs present in this fleet, with their ship counts.

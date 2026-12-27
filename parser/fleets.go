@@ -1,8 +1,6 @@
 package parser
 
 import (
-	"fmt"
-
 	"github.com/neper-stars/houston/blocks"
 )
 
@@ -13,14 +11,12 @@ type FleetInfo struct {
 	Fleet         *blocks.FleetBlock  // The fleet data
 	CustomName    string              // Custom name if set, empty otherwise
 	HasCustomName bool                // True if fleet has a custom name
-	PrimaryDesign *blocks.DesignBlock // Primary design (first in ShipTypes bitmask)
+	PrimaryDesign *blocks.DesignBlock // Most numerous design, see blocks.PrimaryDesignSlot
 }
 
 // Name returns the fleet's display name.
 // If the fleet has a custom name, it returns that.
-// Otherwise, it generates a default name using the primary design name
-// and fleet number in the format "{designName} #{fleetNumber+1}".
-// If no design is available, returns "Fleet #{fleetNumber+1}".
+// Otherwise, it generates it as the game does, see blocks.DefaultFleetName.
 func (fi *FleetInfo) Name() string {
 	if fi.HasCustomName {
 		return fi.CustomName
@@ -29,10 +25,13 @@ func (fi *FleetInfo) Name() string {
 	if fi.PrimaryDesign != nil {
 		designName = fi.PrimaryDesign.Name
 	}
-	if designName == "" {
-		return fmt.Sprintf("Fleet #%d", fi.Fleet.FleetNumber+1)
+	designs := 0
+	for _, count := range fi.Fleet.ShipCount {
+		if count > 0 {
+			designs++
+		}
 	}
-	return fmt.Sprintf("%s #%d", designName, fi.Fleet.FleetNumber+1)
+	return blocks.DefaultFleetName(designName, designs, fi.Fleet.FleetNumber)
 }
 
 // DesignMap maps design slot numbers (0-15) to DesignBlocks.
@@ -50,17 +49,6 @@ func ExtractDesigns(blockList []blocks.Block) DesignMap {
 		}
 	}
 	return designs
-}
-
-// getPrimaryDesignSlot returns the first (lowest) design slot set in the ShipTypes bitmask.
-// Returns -1 if no designs are set.
-func getPrimaryDesignSlot(shipTypes uint16) int {
-	for i := 0; i < 16; i++ {
-		if (shipTypes & (1 << i)) != 0 {
-			return i
-		}
-	}
-	return -1
 }
 
 // ExtractFleets extracts all fleets from a block list, associating
@@ -93,10 +81,13 @@ func ExtractFleetsWithDesigns(blockList []blocks.Block, designs DesignMap) []*Fl
 			}
 			// Resolve primary design
 			if designs != nil {
-				slot := getPrimaryDesignSlot(b.ShipTypes)
-				if slot >= 0 {
-					info.PrimaryDesign = designs[slot]
-				}
+				slot, _ := blocks.PrimaryDesignSlot(b.ShipCount, func(slot int) int {
+					if design := designs[slot]; design != nil {
+						return design.HullId
+					}
+					return -1
+				})
+				info.PrimaryDesign = designs[slot]
 			}
 			fleets = append(fleets, info)
 			lastFleetInfo = info

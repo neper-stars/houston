@@ -536,16 +536,14 @@ func (gs *GameStore) mergeFleet(fb *blocks.PartialFleetBlock, nameBlock *blocks.
 	}
 
 	// Resolve primary design
-	primarySlot := getPrimaryDesignSlot(fb.ShipTypes)
-	if primarySlot >= 0 {
-		designKey := EntityKey{
-			Type:   EntityTypeDesign,
-			Owner:  fb.Owner,
-			Number: primarySlot,
+	primarySlot, _ := blocks.PrimaryDesignSlot(fb.ShipCount, func(slot int) int {
+		if design, ok := gs.Design(fb.Owner, slot); ok {
+			return design.HullId
 		}
-		if design, ok := gs.Designs.Get(designKey); ok {
-			entity.PrimaryDesign = design
-		}
+		return -1
+	})
+	if design, ok := gs.Design(fb.Owner, primarySlot); ok {
+		entity.PrimaryDesign = design
 	}
 
 	key := entity.Meta().Key
