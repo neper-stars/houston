@@ -215,6 +215,31 @@ func (r RaceTraits) CanUsePart(category uint16, id int) bool {
 	return !limited || allowed(r)
 }
 
+// CanUsePlanetary tells if the race can ever have a planetary scanner or defense, or a Genesis Device, whatever its
+// tech. IDs are those of PlanetaryScanners and PlanetaryDefenses.
+func (r RaceTraits) CanUsePlanetary(id int) bool {
+	if scanner := GetPlanetaryScanner(id); scanner != nil {
+		return r.PRT != prtAR && (scanner.PenetratingRange == 0 || !r.has(LRTIndexNAS))
+	}
+	switch id {
+	case DefenseSDI, DefenseMissileBattery:
+		return r.PRT != prtAR
+	case DefenseLaserBattery, DefensePlanetaryShield, DefenseNeutronShield:
+		return r.PRT != prtAR && r.PRT != prtWM
+	case DefenseGenesisDevice:
+		return r.MTItems&MTGenesisDevice != 0
+	}
+	return false
+}
+
+// CanUseTerraformer tells if the race can ever terraform with this technology, whatever its tech.
+func (r RaceTraits) CanUseTerraformer(id int) bool {
+	if GetTerraformer(id) == nil {
+		return false
+	}
+	return id > TerraformTotal30 || r.has(LRTIndexTT)
+}
+
 // PartTech returns the tech levels needed by a part that fits in the slots of a
 // ship or starbase. The category is one of the Slot constants and part IDs
 // start at 1. It returns false if there is no such part.
