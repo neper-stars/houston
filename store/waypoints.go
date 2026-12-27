@@ -34,6 +34,13 @@ type WaypointEntity struct {
 	// [0]=Ironium, [1]=Boranium, [2]=Germanium, [3]=Colonists, [4]=Fuel
 	TransportOrders [blocks.TransportCargoTypeCount]blocks.TransportOrder
 
+	// Range and warp of a patrol, and time of mine laying: see blocks.WaypointBlock
+	PatrolRange  int
+	PatrolWarp   int
+	LayMinesTime int
+
+	PositionObjectType int // Kind of PositionObject: blocks.WaypointTargetPlanet...
+
 	// Additional task data
 	AdditionalBytes []byte
 
@@ -105,14 +112,18 @@ func newWaypointEntityFromBlock(wb *blocks.WaypointBlock, fleetOwner, fleetNumbe
 			Quality:    QualityFull,
 			Turn:       source.Turn,
 		},
-		X:               wb.X,
-		Y:               wb.Y,
-		PositionObject:  wb.PositionObject,
-		Warp:            wb.Warp,
-		Task:            wb.WaypointTask,
-		TransportOrders: wb.TransportOrders,
-		AdditionalBytes: wb.AdditionalBytes,
-		waypointBlock:   wb,
+		X:                  wb.X,
+		Y:                  wb.Y,
+		PositionObject:     wb.PositionObject,
+		Warp:               wb.Warp,
+		Task:               wb.WaypointTask,
+		TransportOrders:    wb.TransportOrders,
+		PatrolRange:        wb.PatrolRange,
+		PatrolWarp:         wb.PatrolWarp,
+		LayMinesTime:       wb.LayMinesTime,
+		PositionObjectType: wb.PositionObjectType,
+		AdditionalBytes:    wb.AdditionalBytes,
+		waypointBlock:      wb,
 	}
 	entity.meta.AddSource(source)
 	return entity
@@ -131,14 +142,18 @@ func newWaypointEntityFromTaskBlock(wtb *blocks.WaypointTaskBlock, fleetOwner, f
 			Quality:    QualityFull,
 			Turn:       source.Turn,
 		},
-		X:               wtb.X,
-		Y:               wtb.Y,
-		PositionObject:  wtb.PositionObject,
-		Warp:            wtb.Warp,
-		Task:            wtb.WaypointTask,
-		TransportOrders: wtb.TransportOrders,
-		AdditionalBytes: wtb.AdditionalBytes,
-		taskBlock:       wtb,
+		X:                  wtb.X,
+		Y:                  wtb.Y,
+		PositionObject:     wtb.PositionObject,
+		Warp:               wtb.Warp,
+		Task:               wtb.WaypointTask,
+		TransportOrders:    wtb.TransportOrders,
+		PatrolRange:        wtb.PatrolRange,
+		PatrolWarp:         wtb.PatrolWarp,
+		LayMinesTime:       wtb.LayMinesTime,
+		PositionObjectType: wtb.PositionObjectType,
+		AdditionalBytes:    wtb.AdditionalBytes,
+		taskBlock:          wtb,
 	}
 	entity.meta.AddSource(source)
 	return entity

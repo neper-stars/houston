@@ -998,8 +998,9 @@ func TestTransportTaskName(t *testing.T) {
 		{TransportTaskUnloadExactly, "Unload Exactly"},
 		{TransportTaskFillToPercent, "Fill Up to %"},
 		{TransportTaskWaitForPercent, "Wait for %"},
-		{TransportTaskDropAndLoad, "Drop and Load"},
+		{TransportTaskLoadDunnage, "Load Dunnage"},
 		{TransportTaskSetAmountTo, "Set Amount To"},
+		{TransportTaskSetWaypointTo, "Set Waypoint To"},
 		{99, "Unknown"},
 	}
 

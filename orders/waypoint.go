@@ -111,7 +111,7 @@ func (f *File) waypoint(fleet, index int, to Target, warp int, task Task) (*bloc
 	}
 	for _, o := range task.transport {
 		err = errors.Join(err,
-			inRange("transport action", o.Action, 0, blocks.TransportTaskSetAmountTo),
+			inRange("transport action", o.Action, 0, blocks.TransportTaskSetWaypointTo),
 			inRange("transport amount", o.Value, 0, maxTransportAmount),
 		)
 	}

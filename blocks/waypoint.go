@@ -48,8 +48,9 @@ const (
 	TransportTaskUnloadExactly  = 4 // Unload Exactly N kT
 	TransportTaskFillToPercent  = 5 // Fill Up to N%
 	TransportTaskWaitForPercent = 6 // Wait for N%
-	TransportTaskDropAndLoad    = 7 // Drop and Load (unload all, then load)
+	TransportTaskLoadDunnage    = 7 // Load Dunnage: what fits after the rest (Load Optimal for fuel)
 	TransportTaskSetAmountTo    = 8 // Set Amount To N kT
+	TransportTaskSetWaypointTo  = 9 // Set Waypoint To N kT
 )
 
 // Cargo type indices
@@ -66,7 +67,7 @@ const TransportCargoTypeCount = 5
 
 // TransportOrder represents a transport task for a single cargo type
 type TransportOrder struct {
-	Action int // Transport action type (0-8)
+	Action int // Transport action type (0-9)
 	Value  int // Amount in kT or percentage depending on action (0-4095)
 }
 
@@ -92,8 +93,9 @@ func TransportTaskName(action int) string {
 		"Unload Exactly",
 		"Fill Up to %",
 		"Wait for %",
-		"Drop and Load",
+		"Load Dunnage",
 		"Set Amount To",
+		"Set Waypoint To",
 	}
 	if action >= 0 && action < len(names) {
 		return names[action]
@@ -119,6 +121,11 @@ type WaypointBlock struct {
 
 	// Patrol range (when WaypointTask == WaypointTaskPatrol)
 	PatrolRange int
+	// Warp to intercept, 0 = automatic (when WaypointTask == WaypointTaskPatrol)
+	PatrolWarp int
+
+	// Years of mine laying - 1, 5 or more = until another order (when WaypointTask == WaypointTaskLayMines)
+	LayMinesTime int
 
 	AdditionalBytes []byte // Variable-length additional data for tasks
 }
@@ -166,10 +173,21 @@ func (wb *WaypointBlock) decode() {
 		}
 	}
 
-	// Decode patrol range if this is a Patrol task
-	// The range value is typically at byte 8 (first additional byte)
-	if wb.WaypointTask == WaypointTaskPatrol && len(data) > 8 {
-		wb.PatrolRange = int(data[8] & 0xFF)
+	// Decode what the other tasks have (missing bytes are 0)
+	word := func(offset int) int {
+		if offset+1 < len(data) {
+			return int(encoding.Read16(data, offset))
+		}
+		if offset < len(data) {
+			return int(data[offset])
+		}
+		return 0
+	}
+	switch wb.WaypointTask {
+	case WaypointTaskPatrol:
+		wb.PatrolWarp, wb.PatrolRange = word(8), word(10)
+	case WaypointTaskLayMines:
+		wb.LayMinesTime = word(8)
 	}
 }
 
@@ -271,7 +289,7 @@ func (wb *WaypointBlock) TransportOrderDescription(cargoType int) string {
 	unit := CargoTypeUnit(cargoType)
 	actionName := TransportTaskName(order.Action)
 	switch order.Action {
-	case TransportTaskLoadAll, TransportTaskUnloadAll, TransportTaskDropAndLoad:
+	case TransportTaskLoadAll, TransportTaskUnloadAll, TransportTaskLoadDunnage:
 		return fmt.Sprintf("%s: %s", cargoName, actionName)
 	case TransportTaskFillToPercent, TransportTaskWaitForPercent:
 		return fmt.Sprintf("%s: %s %d%%", cargoName, actionName, order.Value)
