@@ -5,6 +5,9 @@ import "github.com/neper-stars/houston/blocks"
 // EventsEntity represents the events block for a turn.
 // Events are stored per-source rather than merged, as they're turn-specific.
 type EventsEntity struct {
+	// All the messages of the game, in its order: see GameStore.TurnMessageText
+	TurnMessages []blocks.TurnMessage
+
 	// Production events
 	ProductionEvents []blocks.ProductionEvent
 
@@ -51,6 +54,7 @@ type EventsEntity struct {
 // newEventsEntityFromBlock creates an EventsEntity from an EventsBlock.
 func newEventsEntityFromBlock(eb *blocks.EventsBlock, source *FileSource) *EventsEntity {
 	return &EventsEntity{
+		TurnMessages:             eb.TurnMessages(),
 		ProductionEvents:         eb.ProductionEvents,
 		ResearchEvents:           eb.ResearchEvents,
 		TechBenefits:             eb.TechBenefits,

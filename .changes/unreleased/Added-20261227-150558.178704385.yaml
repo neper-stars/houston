@@ -1,0 +1,3 @@
+kind: Added
+body: All the messages of the game to a player, with their text and what they are about (EventsEntity.TurnMessages, GameStore.TurnMessageText)
+time: 2026-12-27T15:05:58.178704385+01:00
