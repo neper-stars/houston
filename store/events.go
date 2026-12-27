@@ -14,9 +14,6 @@ type EventsEntity struct {
 	// Tech benefits gained
 	TechBenefits []blocks.TechBenefitEvent
 
-	// Terraformable planets found
-	TerraformablePlanets []blocks.TerraformablePlanetFoundEvent
-
 	// Population changes
 	PopulationChanges []blocks.PopulationChangeEvent
 
@@ -57,7 +54,6 @@ func newEventsEntityFromBlock(eb *blocks.EventsBlock, source *FileSource) *Event
 		ProductionEvents:         eb.ProductionEvents,
 		ResearchEvents:           eb.ResearchEvents,
 		TechBenefits:             eb.TechBenefits,
-		TerraformablePlanets:     eb.TerraformablePlanets,
 		PopulationChanges:        eb.PopulationChanges,
 		PacketsCaptured:          eb.PacketsCaptured,
 		PacketsProduced:          eb.PacketsProduced,
@@ -91,7 +87,6 @@ func (e *EventsEntity) TotalEvents() int {
 	return len(e.ProductionEvents) +
 		len(e.ResearchEvents) +
 		len(e.TechBenefits) +
-		len(e.TerraformablePlanets) +
 		len(e.PopulationChanges) +
 		len(e.PacketsCaptured) +
 		len(e.PacketsProduced) +

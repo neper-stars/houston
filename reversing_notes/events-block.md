@@ -20,7 +20,6 @@ Where `PP PP` = Planet ID (16-bit little-endian)
 | Type | Name                       | Format                              |
 |------|----------------------------|-------------------------------------|
 | 0x50 | Research Complete          | `50 00 FE FF LL CF NF` (7 bytes)    |
-| 0x57 | Terraformable Planet Found | `57 FF ?? ?? ?? ?? GG GG` (8 bytes) |
 | 0x5F | Tech Benefit               | `5F FF CC II II XX XX` (7 bytes)    |
 
 ### Research Complete Event (0x50)
@@ -37,21 +36,13 @@ Where `PP PP` = Planet ID (16-bit little-endian)
 
 **Key insight**: `0xFFFE` is NOT a fixed/magic value - it's the "no planet" marker. Production events have planet IDs at bytes 2-3; research is player-global so it uses -2/0xFFFE instead. This is consistent with Stars! event structure.
 
-### Terraformable Planet Found Event (0x57)
+### Messages about new planets (0xAA to 0xAE, 0x15D)
 
-```
-57 FF ?? ?? ?? ?? GG GG
-│  │              └───┘
-│  │                └─── Growth rate encoded (16-bit LE)
-│  └──────────────────── Flags
-└────────────────────── Event type (0x57)
-```
+They are never in the file: the game makes them when it opens the turn, for the planets that the player sees for the
+first time (`FReadPlanet`). Their growth rate is the one of the race, times the value of the planet, now (0xAC) or
+after terraforming (0xAE).
 
-**Growth rate encoding**: The last 2 bytes encode the potential growth rate after terraforming.
-- Formula: `growth_percent = encoded_value / 332`
-- Example: `0x0380` (896) → 896 / 332 = 2.70%
-
-**Planet identification**: Bytes 2-5 contain planet reference data (encoding TBD). The corresponding partial planet block (Type 14) will have extended 21-byte format with terraforming potential data.
+0x57 is "Your colonists attempting to set up shop on ... were reduced to protoplasmic blobs". It is not decoded.
 
 ### Tech Benefit Event (0x5F)
 

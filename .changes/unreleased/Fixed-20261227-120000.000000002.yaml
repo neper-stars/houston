@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Events: `TerraformablePlanets` is removed, its content was wrong. The game makes the messages about new planets when it opens a turn, they are not in the file. Use `PlanetEntity.TerraformedHabitabilityValue` to know what a planet can become'
+time: 2026-12-27T12:00:00.000000002+01:00

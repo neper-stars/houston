@@ -439,27 +439,26 @@ func (wrob *WaypointRepeatOrdersBlock) Encode() []byte {
 
 // Event type constants for production-related events
 const (
-	EventTypeDefensesBuilt            = 0x35 // Defenses built on planet
-	EventTypeFactoriesBuilt           = 0x36 // Factories built on planet
-	EventTypeMineralAlchemyBuilt      = 0x37 // Mineral alchemy or similar
-	EventTypeMinesBuilt               = 0x38 // Mines built on planet
-	EventTypeQueueEmpty               = 0x3E // Production queue empty
-	EventTypePopulationChange         = 0x26 // Population changed (decrease due to overcrowding, etc.)
-	EventTypeResearchComplete         = 0x50 // Research level completed
-	EventTypeTerraformablePlanetFound = 0x57 // Terraformable planet found
-	EventTypeTechBenefit              = 0x5F // Tech benefit gained
-	EventTypePacketCaptured           = 0xD5 // Mineral packet captured at planet
-	EventTypeMineralPacketProduced    = 0xD3 // Mineral packet produced (launched from mass driver)
-	EventTypePacketBombardment        = 0xD8 // Mineral packet bombardment (uncaught packet hit planet)
-	EventTypeStarbaseBuilt            = 0xCD // Starbase constructed at planet
-	EventTypeCometStrikeFirst         = 0x83 // Comet strike (first type - small, unowned)
-	EventTypeCometStrikeLast          = 0x8a // Comet strike (last type - huge, owned)
-	EventTypeNewColony                = 0x1C // New colony established on planet
-	EventTypeStrangeArtifact          = 0x5E // Strange artifact found (random event)
-	EventTypeFleetScrapped            = 0x59 // Fleet scrapped/dismantled at planet
-	EventTypeFleetScrappedAtStarbase  = 0x5A // Fleet scrapped/dismantled at starbase
-	EventTypeFleetScrappedInSpace     = 0x5B // Fleet scrapped/dismantled in deep space (salvage left)
-	EventTypeBattle                   = 0x4F // Battle occurred at location
+	EventTypeDefensesBuilt           = 0x35 // Defenses built on planet
+	EventTypeFactoriesBuilt          = 0x36 // Factories built on planet
+	EventTypeMineralAlchemyBuilt     = 0x37 // Mineral alchemy or similar
+	EventTypeMinesBuilt              = 0x38 // Mines built on planet
+	EventTypeQueueEmpty              = 0x3E // Production queue empty
+	EventTypePopulationChange        = 0x26 // Population changed (decrease due to overcrowding, etc.)
+	EventTypeResearchComplete        = 0x50 // Research level completed
+	EventTypeTechBenefit             = 0x5F // Tech benefit gained
+	EventTypePacketCaptured          = 0xD5 // Mineral packet captured at planet
+	EventTypeMineralPacketProduced   = 0xD3 // Mineral packet produced (launched from mass driver)
+	EventTypePacketBombardment       = 0xD8 // Mineral packet bombardment (uncaught packet hit planet)
+	EventTypeStarbaseBuilt           = 0xCD // Starbase constructed at planet
+	EventTypeCometStrikeFirst        = 0x83 // Comet strike (first type - small, unowned)
+	EventTypeCometStrikeLast         = 0x8a // Comet strike (last type - huge, owned)
+	EventTypeNewColony               = 0x1C // New colony established on planet
+	EventTypeStrangeArtifact         = 0x5E // Strange artifact found (random event)
+	EventTypeFleetScrapped           = 0x59 // Fleet scrapped/dismantled at planet
+	EventTypeFleetScrappedAtStarbase = 0x5A // Fleet scrapped/dismantled at starbase
+	EventTypeFleetScrappedInSpace    = 0x5B // Fleet scrapped/dismantled in deep space (salvage left)
+	EventTypeBattle                  = 0x4F // Battle occurred at location
 )
 
 // Research field IDs
@@ -522,12 +521,6 @@ type ResearchCompleteEvent struct {
 type TechBenefitEvent struct {
 	ItemID   int // Item ID gained
 	Category int // Category/index within field
-}
-
-// TerraformablePlanetFoundEvent represents finding a terraformable planet
-type TerraformablePlanetFoundEvent struct {
-	GrowthRateEncoded int     // Raw encoded growth rate value
-	GrowthRatePercent float64 // Calculated growth rate (encoded / 332)
 }
 
 // PopulationChangeEvent represents population change on a planet
@@ -702,22 +695,21 @@ type BattleEvent struct {
 type EventsBlock struct {
 	GenericBlock
 
-	ProductionEvents         []ProductionEvent               // Decoded production events
-	ResearchEvents           []ResearchCompleteEvent         // Research completion events
-	TechBenefits             []TechBenefitEvent              // Tech benefits gained
-	TerraformablePlanets     []TerraformablePlanetFoundEvent // Terraformable planets found
-	PopulationChanges        []PopulationChangeEvent         // Population change events
-	PacketsCaptured          []PacketCapturedEvent           // Packet captured events
-	PacketsProduced          []MineralPacketProducedEvent    // Packet produced events
-	PacketBombardments       []PacketBombardmentEvent        // Packet bombardment events
-	StarbasesBuilt           []StarbaseBuiltEvent            // Starbase construction events
-	CometStrikes             []CometStrikeEvent              // Comet strike random events
-	NewColonies              []NewColonyEvent                // New colony events
-	StrangeArtifacts         []StrangeArtifactEvent          // Strange artifact random events
-	FleetsScrapped           []FleetScrappedEvent            // Fleet scrapped at planet events
-	FleetsScrappedAtStarbase []FleetScrappedAtStarbaseEvent  // Fleet scrapped at starbase events
-	FleetsScrappedInSpace    []FleetScrappedInSpaceEvent     // Fleet scrapped in space events
-	Battles                  []BattleEvent                   // Battle events
+	ProductionEvents         []ProductionEvent              // Decoded production events
+	ResearchEvents           []ResearchCompleteEvent        // Research completion events
+	TechBenefits             []TechBenefitEvent             // Tech benefits gained
+	PopulationChanges        []PopulationChangeEvent        // Population change events
+	PacketsCaptured          []PacketCapturedEvent          // Packet captured events
+	PacketsProduced          []MineralPacketProducedEvent   // Packet produced events
+	PacketBombardments       []PacketBombardmentEvent       // Packet bombardment events
+	StarbasesBuilt           []StarbaseBuiltEvent           // Starbase construction events
+	CometStrikes             []CometStrikeEvent             // Comet strike random events
+	NewColonies              []NewColonyEvent               // New colony events
+	StrangeArtifacts         []StrangeArtifactEvent         // Strange artifact random events
+	FleetsScrapped           []FleetScrappedEvent           // Fleet scrapped at planet events
+	FleetsScrappedAtStarbase []FleetScrappedAtStarbaseEvent // Fleet scrapped at starbase events
+	FleetsScrappedInSpace    []FleetScrappedInSpaceEvent    // Fleet scrapped in space events
+	Battles                  []BattleEvent                  // Battle events
 }
 
 // NewEventsBlock creates an EventsBlock from a GenericBlock
@@ -853,20 +845,6 @@ func (eb *EventsBlock) parseResearchEvents(data []byte) {
 			eb.TechBenefits = append(eb.TechBenefits, TechBenefitEvent{
 				ItemID:   itemID,
 				Category: category,
-			})
-		}
-	}
-
-	// Search for terraformable planet found events (0x57)
-	// Format: 57 flags ?? ?? ?? ?? GG GG (8 bytes total)
-	// Bytes 6-7: Growth rate encoded (16-bit LE), divide by 332 for percentage
-	for i := 0; i < len(data)-7; i++ {
-		if data[i] == EventTypeTerraformablePlanetFound {
-			growthEncoded := int(data[i+6]) | (int(data[i+7]) << 8)
-			growthPercent := float64(growthEncoded) / 332.0
-			eb.TerraformablePlanets = append(eb.TerraformablePlanets, TerraformablePlanetFoundEvent{
-				GrowthRateEncoded: growthEncoded,
-				GrowthRatePercent: growthPercent,
 			})
 		}
 	}

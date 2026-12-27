@@ -14,21 +14,20 @@ import (
 
 // Expected data structures for message-complex/batch2 scenario
 type MessageComplexBatch2Event struct {
-	Type              string  `json:"type"`
-	MessageNumber     int     `json:"messageNumber,omitempty"`
-	PlanetName        string  `json:"planetName,omitempty"`
-	Amount            int     `json:"amount,omitempty"`
-	Count             int     `json:"count,omitempty"`
-	SourcePlanet      string  `json:"sourcePlanet,omitempty"`
-	DestinationPlanet string  `json:"destinationPlanet,omitempty"`
-	Reason            string  `json:"reason,omitempty"`
-	Level             int     `json:"level,omitempty"`
-	CompletedField    string  `json:"completedField,omitempty"`
-	NextField         string  `json:"nextField,omitempty"`
-	Field             string  `json:"field,omitempty"`
-	BenefitName       string  `json:"benefitName,omitempty"`
-	MineralAmount     int     `json:"mineralAmount,omitempty"`
-	GrowthRatePercent float64 `json:"growthRatePercent,omitempty"`
+	Type              string `json:"type"`
+	MessageNumber     int    `json:"messageNumber,omitempty"`
+	PlanetName        string `json:"planetName,omitempty"`
+	Amount            int    `json:"amount,omitempty"`
+	Count             int    `json:"count,omitempty"`
+	SourcePlanet      string `json:"sourcePlanet,omitempty"`
+	DestinationPlanet string `json:"destinationPlanet,omitempty"`
+	Reason            string `json:"reason,omitempty"`
+	Level             int    `json:"level,omitempty"`
+	CompletedField    string `json:"completedField,omitempty"`
+	NextField         string `json:"nextField,omitempty"`
+	Field             string `json:"field,omitempty"`
+	BenefitName       string `json:"benefitName,omitempty"`
+	MineralAmount     int    `json:"mineralAmount,omitempty"`
 }
 
 type MessageComplexBatch2Expected struct {
@@ -170,19 +169,9 @@ func TestScenarioMessageComplexBatch2_Events(t *testing.T) {
 					"Destination planet should be Purgatory (109)")
 			})
 
-		case "TerraformablePlanetFound":
-			t.Run("TerraformablePlanetFound", func(t *testing.T) {
-				// TODO: TerraformablePlanetFound not found in this events block format
-				t.Logf("TerraformablePlanetFound not decoded (planet: %s, growth: %.2f%%)",
-					ev.PlanetName, ev.GrowthRatePercent)
-			})
-
-		case "HabitablePlanetFound":
-			t.Run("HabitablePlanetFound", func(t *testing.T) {
-				// TODO: HabitablePlanetFound parsing not yet implemented
-				t.Logf("HabitablePlanetFound parsing not yet implemented (planet: %s, growth: %.2f%%)",
-					ev.PlanetName, ev.GrowthRatePercent)
-			})
+		case "TerraformablePlanetFound", "HabitablePlanetFound":
+			// Not in the file: the game makes them when it opens the turn. Their growth
+			// rates are checked by TestFoundPlanets_OriginalGame of the package store.
 		}
 	}
 }

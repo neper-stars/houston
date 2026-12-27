@@ -13,25 +13,24 @@ func init() {
 // eventTypeName returns human-readable name for event type
 func eventTypeName(eventType int) string {
 	names := map[int]string{
-		blocks.EventTypeDefensesBuilt:            "DefensesBuilt",
-		blocks.EventTypeFactoriesBuilt:           "FactoriesBuilt",
-		blocks.EventTypeMineralAlchemyBuilt:      "MineralAlchemy",
-		blocks.EventTypeMinesBuilt:               "MinesBuilt",
-		blocks.EventTypeQueueEmpty:               "QueueEmpty",
-		blocks.EventTypePopulationChange:         "PopulationChange",
-		blocks.EventTypeResearchComplete:         "ResearchComplete",
-		blocks.EventTypeTerraformablePlanetFound: "TerraformableFound",
-		blocks.EventTypeTechBenefit:              "TechBenefit",
-		blocks.EventTypePacketCaptured:           "PacketCaptured",
-		blocks.EventTypeMineralPacketProduced:    "PacketProduced",
-		blocks.EventTypePacketBombardment:        "PacketBombardment",
-		blocks.EventTypeStarbaseBuilt:            "StarbaseBuilt",
-		blocks.EventTypeNewColony:                "NewColony",
-		blocks.EventTypeStrangeArtifact:          "StrangeArtifact",
-		blocks.EventTypeFleetScrapped:            "FleetScrapped",
-		blocks.EventTypeFleetScrappedAtStarbase:  "FleetScrappedAtStarbase",
-		blocks.EventTypeFleetScrappedInSpace:     "FleetScrappedInSpace",
-		blocks.EventTypeBattle:                   "Battle",
+		blocks.EventTypeDefensesBuilt:           "DefensesBuilt",
+		blocks.EventTypeFactoriesBuilt:          "FactoriesBuilt",
+		blocks.EventTypeMineralAlchemyBuilt:     "MineralAlchemy",
+		blocks.EventTypeMinesBuilt:              "MinesBuilt",
+		blocks.EventTypeQueueEmpty:              "QueueEmpty",
+		blocks.EventTypePopulationChange:        "PopulationChange",
+		blocks.EventTypeResearchComplete:        "ResearchComplete",
+		blocks.EventTypeTechBenefit:             "TechBenefit",
+		blocks.EventTypePacketCaptured:          "PacketCaptured",
+		blocks.EventTypeMineralPacketProduced:   "PacketProduced",
+		blocks.EventTypePacketBombardment:       "PacketBombardment",
+		blocks.EventTypeStarbaseBuilt:           "StarbaseBuilt",
+		blocks.EventTypeNewColony:               "NewColony",
+		blocks.EventTypeStrangeArtifact:         "StrangeArtifact",
+		blocks.EventTypeFleetScrapped:           "FleetScrapped",
+		blocks.EventTypeFleetScrappedAtStarbase: "FleetScrappedAtStarbase",
+		blocks.EventTypeFleetScrappedInSpace:    "FleetScrappedInSpace",
+		blocks.EventTypeBattle:                  "Battle",
 	}
 	if name, ok := names[eventType]; ok {
 		return name
@@ -65,7 +64,7 @@ func FormatEvents(block blocks.Block, index int) string {
 
 	// Event counts summary
 	totalEvents := len(eb.ProductionEvents) + len(eb.ResearchEvents) + len(eb.TechBenefits) +
-		len(eb.TerraformablePlanets) + len(eb.PopulationChanges) + len(eb.PacketsCaptured) +
+		len(eb.PopulationChanges) + len(eb.PacketsCaptured) +
 		len(eb.PacketsProduced) + len(eb.PacketBombardments) + len(eb.StarbasesBuilt) +
 		len(eb.CometStrikes) + len(eb.NewColonies) + len(eb.StrangeArtifacts) +
 		len(eb.FleetsScrapped) + len(eb.FleetsScrappedAtStarbase) + len(eb.FleetsScrappedInSpace) +
@@ -117,20 +116,6 @@ func FormatEvents(block blocks.Block, index int) string {
 			}
 			fields = append(fields, fmt.Sprintf("  %s Category %d, Item ID %d",
 				prefix, ev.Category, ev.ItemID))
-		}
-	}
-
-	// Terraformable Planets Found
-	if len(eb.TerraformablePlanets) > 0 {
-		fields = append(fields, "")
-		fields = append(fields, fmt.Sprintf("── Terraformable Planets Found (%d) ──", len(eb.TerraformablePlanets)))
-		for i, ev := range eb.TerraformablePlanets {
-			prefix := TreeBranch
-			if i == len(eb.TerraformablePlanets)-1 {
-				prefix = TreeEnd
-			}
-			fields = append(fields, fmt.Sprintf("  %s Growth rate: %.1f%% (encoded=%d)",
-				prefix, ev.GrowthRatePercent, ev.GrowthRateEncoded))
 		}
 	}
 
