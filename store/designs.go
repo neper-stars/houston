@@ -565,7 +565,7 @@ func (d *DesignEntity) GetCargoCapacity() int {
 }
 
 // GetFuelCapacity returns the total fuel capacity for this design.
-// This includes hull fuel capacity plus fuel tanks.
+// This includes hull fuel capacity plus fuel tanks and Anti-matter Generators.
 func (d *DesignEntity) GetFuelCapacity() int {
 	total := 0
 
@@ -587,6 +587,11 @@ func (d *DesignEntity) GetFuelCapacity() int {
 		mech := data.GetMechanical(slot.ItemId + 1)
 		if mech != nil && mech.FuelCapacity > 0 {
 			total += mech.FuelCapacity * slot.Count
+		}
+	}
+	for _, item := range d.ItemsByCategory(blocks.ItemCategoryElectrical) {
+		if part := data.GetElectrical(item.ItemID); part != nil {
+			total += part.FuelCapacity * item.Count
 		}
 	}
 

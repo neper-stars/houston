@@ -471,9 +471,7 @@ func calculateShipScore(unarmed, escort, capital, planetCount int) int {
 // - Capacitors multiply beam damage (capped at 255%)
 // - Speed bonus: dpBeams × (speed - 4) / 10
 //
-// The divisors are missing from the decompilation notes. They were fitted to the
-// ship categories stored by the game in 627 player files. Those files need beam
-// and torpedo divisors, but do not settle the exact speed and sapper factors.
+// This is LComputePower in util.c, and what the ship designer shows as the rating.
 func (d *DesignEntity) GetCombatPower() int {
 	if d.designBlock == nil {
 		return 0
@@ -506,9 +504,8 @@ func (d *DesignEntity) GetCombatPower() int {
 			if beam := data.GetBeamWeapon(itemID); beam != nil {
 				// beamPower = dp × count × (range + 3) / 4
 				beamPower := beam.Power * count * (beam.Range + 3) / 4
-				// Sappers (IsSapper or IsGatling) have power halved
-				if beam.IsSapper || beam.IsGatling {
-					beamPower /= 2
+				if beam.IsSapper { // only for shields
+					beamPower /= 3
 				}
 				dpBeams += beamPower
 			}
@@ -559,13 +556,8 @@ func (d *DesignEntity) GetCombatPower() int {
 		}
 	}
 
-	// Cap capacitor bonus at 255%
-	if pctCap > 2550 {
-		pctCap = 2550
-	}
-
-	// Apply capacitor bonus to beam damage
-	dpBeams = dpBeams * pctCap / 1000
+	// Apply capacitor bonus to beam damage, in whole percents up to 255%
+	dpBeams = dpBeams * min(pctCap/10, 255) / 100
 
 	// Calculate ship speed for speed bonus
 	speed := d.calculateSpeed(engineID, engineCount, thrusters, halfThrusters)

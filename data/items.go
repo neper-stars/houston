@@ -1102,6 +1102,7 @@ type Electrical struct {
 	CapacitorBonus   int // Extra beam damage percentage
 	EnergyDampening  int // Reduces enemy initiative
 	TachyonDetection int // Range to detect cloaked ships
+	FuelCapacity     int // Extra fuel capacity
 	FuelGeneration   int // Fuel generated per year
 }
 
@@ -1123,7 +1124,7 @@ var Electricals = map[int]*Electrical{
 	ElecFluxCapacitor:       {ID: ElecFluxCapacitor, Name: "Flux Capacitor", Tech: TechRequirements{Energy: 14, Electronics: 8}, Mass: 1, Cost: Cost{5, 0, 0, 8}, CapacitorBonus: 20},
 	ElecEnergyDampener:      {ID: ElecEnergyDampener, Name: "Energy Dampener", Tech: TechRequirements{Energy: 14, Propulsion: 8}, Mass: 2, Cost: Cost{50, 5, 10, 0}, EnergyDampening: 1},
 	ElecTachyonDetector:     {ID: ElecTachyonDetector, Name: "Tachyon Detector", Tech: TechRequirements{Energy: 8, Electronics: 14}, Mass: 1, Cost: Cost{70, 1, 5, 0}, TachyonDetection: 2},
-	ElecAntiMatterGenerator: {ID: ElecAntiMatterGenerator, Name: "Anti-matter Generator", Tech: TechRequirements{Weapons: 12, Biotech: 7}, Mass: 10, Cost: Cost{10, 8, 3, 3}, FuelGeneration: 200},
+	ElecAntiMatterGenerator: {ID: ElecAntiMatterGenerator, Name: "Anti-matter Generator", Tech: TechRequirements{Weapons: 12, Biotech: 7}, Mass: 10, Cost: Cost{10, 8, 3, 3}, FuelCapacity: 200, FuelGeneration: 50},
 }
 
 // Mechanical represents a mechanical component
