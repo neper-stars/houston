@@ -39,9 +39,13 @@ type PlanetEntity struct {
 	IroniumConc   int
 	BoraniumConc  int
 	GermaniumConc int
-	Gravity       int
-	Temperature   int
-	Radiation     int
+	// What remains of the last percent of each concentration, in 1/256. 0 is for all of it.
+	IroniumFraction   int
+	BoraniumFraction  int
+	GermaniumFraction int
+	Gravity           int
+	Temperature       int
+	Radiation         int
 
 	// Original environment (if terraformed)
 	OrigGravity     int
@@ -247,9 +251,14 @@ func newPlanetEntityFromBlock(pb *blocks.PartialPlanetBlock, source *FileSource)
 		Factories:        pb.Factories,
 		Defenses:         pb.Defenses,
 		DeltaPop:         pb.DeltaPop,
-		ScannerID:        pb.ScannerID,
-		InstArtifact:     pb.InstArtifact,
-		NoResearch:       pb.NoResearch,
+
+		IroniumFraction:   pb.IroniumFraction,
+		BoraniumFraction:  pb.BoraniumFraction,
+		GermaniumFraction: pb.GermaniumFraction,
+
+		ScannerID:    pb.ScannerID,
+		InstArtifact: pb.InstArtifact,
+		NoResearch:   pb.NoResearch,
 		// Population in Stars! files is stored in 100s of colonists
 		Population:     pb.Population * 100,
 		StarbaseDesign: pb.StarbaseDesign,

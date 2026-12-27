@@ -51,9 +51,13 @@ type PartialPlanetBlock struct {
 	IroniumConc   int // 0-100
 	BoraniumConc  int // 0-100
 	GermaniumConc int // 0-100
-	Gravity       int // 0-100
-	Temperature   int // 0-100
-	Radiation     int // 0-100
+	// What remains of the last percent of each concentration, in 1/256. 0 is for all of it.
+	IroniumFraction   int
+	BoraniumFraction  int
+	GermaniumFraction int
+	Gravity           int // 0-100
+	Temperature       int // 0-100
+	Radiation         int // 0-100
 
 	// Original environment values (if terraformed)
 	OrigGravity     int
@@ -157,11 +161,14 @@ func (pb *PartialPlanetBlock) decode(isPlanet bool) {
 		// Length = 1 + (bits 0-1) + (bits 2-3) + (bits 4-5)
 		// Bits 6-7 must be 0
 		preEnvLengthByte := int(data[index] & 0xFF)
-		preEnvLength := 1
-		preEnvLength += preEnvLengthByte & 0x03
-		preEnvLength += (preEnvLengthByte & 0x0C) >> 2
-		preEnvLength += (preEnvLengthByte & 0x30) >> 4
-		index += preEnvLength
+		index++
+		for i, fraction := range []*int{&pb.IroniumFraction, &pb.BoraniumFraction, &pb.GermaniumFraction} {
+			length := preEnvLengthByte >> (2 * i) & 0x03
+			if length > 0 && index < len(data) {
+				*fraction = int(data[index])
+			}
+			index += length
+		}
 
 		if index+3 <= len(data) {
 			// Mineral concentrations (3 bytes)
