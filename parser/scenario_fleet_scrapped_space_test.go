@@ -93,10 +93,9 @@ func TestScenarioFleetScrappedInSpace(t *testing.T) {
 		assert.Equal(t, expected.SalvageObject.Germanium, salvage.Germanium,
 			"germanium should be %dkT", expected.SalvageObject.Germanium)
 
-		// Verify source fleet - fleet index 3 displays as "Teamster #4"
-		// (Fleet indices are 0-based internally, displayed as 1-based)
-		assert.Equal(t, 3, salvage.SourceFleetID,
-			"source fleet ID should be 3 (displayed as #4)")
+		// Salvage is a packet that goes nowhere. The file does not tell which fleet left it.
+		assert.Equal(t, blocks.NoPacketDestination, salvage.DestinationPlanetID)
+		assert.Equal(t, 0, salvage.WarpSpeed())
 	})
 
 	t.Run("BattleEvent", func(t *testing.T) {

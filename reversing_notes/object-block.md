@@ -59,15 +59,14 @@ OO OO XX XX YY YY CC CC CC CC VV VV TT DD NN NN TN TN
 ## Mineral Packet (ObjectType 1) - 18 bytes
 
 ```
-OO OO XX XX YY YY DD SS II II BB BB GG GG WD WD TN TN
-└───┘ └───┘ └───┘ │  │  └───┘ └───┘ └───┘ └───┘ └───┘
-  │     │     │   │  │    │     │     │     │     └─ Turn number (16-bit LE)
-  │     │     │   │  │    │     │     │     └─────── wtMax|iDecayRate (see below)
-  │     │     │   │  │    │     │     └─────────────  Germanium kT (16-bit LE)
-  │     │     │   │  │    │     └───────────────────  Boranium kT (16-bit LE)
-  │     │     │   │  │    └─────────────────────────  Ironium kT (16-bit LE)
-  │     │     │   │  └──────────────────────────────  Speed byte
-  │     │     │   └─────────────────────────────────  Destination planet ID (8-bit)
+OO OO XX XX YY YY FL FL II II BB BB GG GG WD WD TN TN
+└───┘ └───┘ └───┘ └───┘ └───┘ └───┘ └───┘ └───┘ └───┘
+  │     │     │     │     │     │     │     │     └─ Turn number (16-bit LE)
+  │     │     │     │     │     │     │     └─────── wtMax|iDecayRate (see below)
+  │     │     │     │     │     │     └─────────────  Germanium kT (16-bit LE)
+  │     │     │     │     │     └───────────────────  Boranium kT (16-bit LE)
+  │     │     │     │     └─────────────────────────  Ironium kT (16-bit LE)
+  │     │     │     └───────────────────────────────  Destination, speed and flags (see below)
   │     │     └─────────────────────────────────────  Y position
   │     └───────────────────────────────────────────  X position
   └─────────────────────────────────────────────────  Object ID (see above)
@@ -84,61 +83,33 @@ Bits 14-15: iDecayRate (2 bits)  - Decay rate index (0-3)
 
 The decay rate likely controls how fast the packet loses minerals over time or distance.
 
-### Warp Speed Encoding (byte 7)
+### Bytes 6-7: destination, speed and flags
 
-The speed byte encodes warp speed using the formula:
+This 16-bit word contains four fields from the `THPACK` structure:
 
 ```
-rawByte = (warp - 5) * 4 + 196
-warp = (rawByte >> 2) - 44
+Bits 0-9:   idPlanet (10 bits)  - Destination planet ID (0-1023), 1023 for salvage
+Bits 10-13: iWarp (4 bits)      - Warp speed - 4: 1 is Warp 5. 0 for salvage
+Bit 14:     fMoved              - The packet moved this turn
+Bit 15:     fInclude            - Set when the player sees it
 ```
 
-| Warp | Raw Byte | Hex  |
-|------|----------|------|
-| 5    | 196      | 0xC4 |
-| 6    | 200      | 0xC8 |
-| 7    | 204      | 0xCC |
-| 8    | 208      | 0xD0 |
-| 9    | 212      | 0xD4 |
-| 10   | 216      | 0xD8 |
-| 11   | 220      | 0xDC |
-| 12   | 224      | 0xE0 |
-| 13   | 228      | 0xE4 |
-
-**Note**: The lower 2 bits of the speed byte appear to always be 0. Upper bits may contain additional flags (TBD).
+Two mass drivers and the speeds above what they are made for allow more than Warp 13: Warp 14 is common in games
+against computer players.
 
 ## Salvage Object (ObjectType 1, variant)
 
-Salvage objects share the same ObjectType as mineral packets but have different field meanings for bytes 6-7:
-
-```
-OO OO XX XX YY YY FF SF II II BB BB GG GG WD WD TN TN
-└───┘ └───┘ └───┘ │  │  └───┘ └───┘ └───┘ └───┘ └───┘
-  │     │     │   │  │    │     │     │     │     └─ Turn number (16-bit LE)
-  │     │     │   │  │    │     │     │     └─────── wtMax|iDecayRate (same as packet)
-  │     │     │   │  │    │     │     └─────────────  Germanium kT (16-bit LE)
-  │     │     │   │  │    │     └───────────────────  Boranium kT (16-bit LE)
-  │     │     │   │  │    └─────────────────────────  Ironium kT (16-bit LE)
-  │     │     │   │  └──────────────────────────────  Source/Fleet byte (see below)
-  │     │     │   └─────────────────────────────────  0xFF marker (salvage indicator)
-  │     │     └─────────────────────────────────────  Y position
-  │     └───────────────────────────────────────────  X position
-  └─────────────────────────────────────────────────  Object ID (see above)
-```
-
-**Source/Fleet byte (byte 7)**: For salvage from scrapped fleets:
-- Low nibble (bits 0-3): Source fleet ID (0-indexed, display is ID+1)
-- High nibble (bits 4-7): Flags (0x8 observed)
-
-**Distinguishing packets vs salvage**:
-- Mineral packets: byte 6 = destination planet ID, byte 7 = warp speed
-- Salvage: byte 6 = 0xFF, byte 7 = fleet source info
+Salvage is a mineral packet that does not move: the format is the same, `iWarp` is 0 and `idPlanet` is 1023.
+**The speed tells them apart, not byte 6**: it is also 0xFF for packets to the planets 255, 511 and 767.
 
 Example from test data:
 - `00 20 15 05 42 05 FF 83 06 00 00 00 04 00 02 00 00 00`
 - Position: (1301, 1346)
-- Byte 7: `0x83` → Fleet ID = 3 (displayed as #4), flags = 0x8
+- Bytes 6-7: `0x83FF` → no planet (0x3FF), no speed, did not move, seen by the player
 - Minerals: 6kT Fe, 0kT Bo, 4kT Ge
+
+The file does not tell which fleet left the salvage. The low nibble of byte 7 looks like fleet #4 (value 3), but it is
+always 3: the two high bits of `idPlanet`.
 
 ---
 

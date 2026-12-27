@@ -90,20 +90,18 @@ type ObjectBlock struct {
 	TurnNo   int    // Turn number
 
 	// Mineral packet-specific fields (ObjectType == 1, not salvage)
-	DestinationPlanetID int // Target planet for the packet
-	Ironium             int // Ironium amount in kT
-	Boranium            int // Boranium amount in kT
-	Germanium           int // Germanium amount in kT
-	PacketSpeed         int // Raw speed byte value
-	PacketMaxWeight     int // Maximum weight/capacity in kT (bits 0-13 of bytes 14-15)
-	PacketDecayRate     int // Decay rate index 0-3 (bits 14-15 of bytes 14-15)
-	PacketTurnNumber    int // Turn number when packet was created/updated
+	DestinationPlanetID int  // Target planet for the packet, NoPacketDestination for salvage
+	Ironium             int  // Ironium amount in kT
+	Boranium            int  // Boranium amount in kT
+	Germanium           int  // Germanium amount in kT
+	PacketWarp          int  // Warp factor, from 5. 0 for salvage
+	PacketMoved         bool // The packet moved this turn (fMoved)
+	PacketMaxWeight     int  // Maximum weight/capacity in kT (bits 0-13 of bytes 14-15)
+	PacketDecayRate     int  // Decay rate index 0-3 (bits 14-15 of bytes 14-15)
+	PacketTurnNumber    int  // Turn number when packet was created/updated
 
-	// Salvage-specific fields (ObjectType == 1, salvage variant)
-	// Salvage is distinguished from packets by byte 6 == 0xFF
-	IsSalvageObject    bool // True if this is salvage (not a packet)
-	SourceFleetID      int  // Source fleet ID (low nibble of byte 7, 0-indexed)
-	SalvageSourceFlags int  // Source flags (high nibble of byte 7)
+	// Salvage is a packet without speed (ObjectType == 1)
+	IsSalvageObject bool // True if this is salvage (not a packet)
 }
 
 // NewObjectBlock creates an ObjectBlock from a GenericBlock
@@ -175,22 +173,33 @@ func (ob *ObjectBlock) decodeMinefield(data []byte) {
 	}
 }
 
+// NoPacketDestination is the DestinationPlanetID of salvage: planet IDs have 10 bits, all set here.
+const NoPacketDestination = packetPlanetMask
+
+// Bytes 6-7 of packets and salvage.
+const (
+	packetPlanetMask = 0x3FF   // bits 0-9
+	packetWarpShift  = 10      // bits 10-13
+	packetWarpMask   = 0xF     // after the shift
+	packetMovedBit   = 1 << 14 // fMoved
+	packetIncludeBit = 1 << 15 // fInclude
+
+	// packetWarpOffset is what the game adds to the speed in the file: 1 is Warp 5
+	packetWarpOffset = 4
+)
+
 func (ob *ObjectBlock) decodePacket(data []byte) {
 	if len(data) < 14 {
 		return
 	}
 
-	// ObjectType 1 can be either a mineral packet or salvage.
-	// Distinguish by byte 6:
-	//   - Mineral packet: byte 6 = destination planet ID (0-255)
-	//   - Salvage: byte 6 = 0xFF (no destination)
+	// ObjectType 1 can be either a mineral packet or salvage: salvage has no speed.
 	//
-	// Mineral packet format (18 bytes total):
+	// Format (18 bytes total), as the THPACK structure of the game:
 	// Bytes 0-1: Object ID (already decoded)
 	// Bytes 2-3: X position (already decoded)
 	// Bytes 4-5: Y position (already decoded)
-	// Byte 6: Destination planet ID (or 0xFF for salvage)
-	// Byte 7: Speed byte (packet) or source fleet info (salvage)
+	// Bytes 6-7: idPlanet|iWarp|fMoved|fInclude (10, 4, 1 and 1 bits)
 	// Bytes 8-9: Ironium in kT
 	// Bytes 10-11: Boranium in kT
 	// Bytes 12-13: Germanium in kT
@@ -202,17 +211,15 @@ func (ob *ObjectBlock) decodePacket(data []byte) {
 	ob.Boranium = int(encoding.Read16(data, 10))
 	ob.Germanium = int(encoding.Read16(data, 12))
 
-	// Check if salvage (byte 6 == 0xFF)
-	if data[6] == 0xFF {
-		ob.IsSalvageObject = true
-		// Byte 7: Low nibble = source fleet ID, high nibble = flags
-		ob.SourceFleetID = int(data[7] & 0x0F)
-		ob.SalvageSourceFlags = int((data[7] >> 4) & 0x0F)
-	} else {
-		// Mineral packet
-		ob.DestinationPlanetID = int(data[6])
-		ob.PacketSpeed = int(data[7])
+	// Bytes 6-7: destination, speed and flags
+	flight := encoding.Read16(data, 6)
+	ob.DestinationPlanetID = int(flight & packetPlanetMask)
+	if warp := int(flight >> packetWarpShift & packetWarpMask); warp > 0 {
+		ob.PacketWarp = warp + packetWarpOffset
 	}
+	ob.PacketMoved = flight&packetMovedBit != 0
+	ob.IncludeInDisplay = flight&packetIncludeBit != 0
+	ob.IsSalvageObject = ob.PacketWarp == 0
 
 	// Bytes 14-15: wtMax|iDecayRate
 	if len(data) >= 16 {
@@ -330,13 +337,17 @@ func (ob *ObjectBlock) encodePacket() []byte {
 	encoding.Write16(data, 2, uint16(ob.X))
 	encoding.Write16(data, 4, uint16(ob.Y))
 
-	if ob.IsSalvageObject {
-		data[6] = 0xFF
-		data[7] = byte(ob.SourceFleetID&0x0F) | byte((ob.SalvageSourceFlags&0x0F)<<4)
-	} else {
-		data[6] = byte(ob.DestinationPlanetID)
-		data[7] = byte(ob.PacketSpeed)
+	flight := uint16(NoPacketDestination)
+	if !ob.IsSalvageObject {
+		flight = uint16(ob.DestinationPlanetID&packetPlanetMask) | uint16((ob.PacketWarp-packetWarpOffset)&packetWarpMask)<<packetWarpShift
 	}
+	if ob.PacketMoved {
+		flight |= packetMovedBit
+	}
+	if ob.IncludeInDisplay {
+		flight |= packetIncludeBit
+	}
+	encoding.Write16(data, 6, flight)
 
 	encoding.Write16(data, 8, uint16(ob.Ironium))
 	encoding.Write16(data, 10, uint16(ob.Boranium))
@@ -418,11 +429,9 @@ func (ob *ObjectBlock) TotalMinerals() int {
 	return ob.Ironium + ob.Boranium + ob.Germanium
 }
 
-// WarpSpeed returns the decoded warp speed for a mineral packet
-// The raw byte encodes warp as: rawByte = (warp - 5) * 4 + 196
-// So warp = (rawByte >> 2) - 44
+// WarpSpeed returns the warp speed of a mineral packet, and 0 for salvage
 func (ob *ObjectBlock) WarpSpeed() int {
-	return (ob.PacketSpeed >> 2) - 44
+	return ob.PacketWarp
 }
 
 // PlayerCanSeeMinefield returns true if the given player can see this minefield

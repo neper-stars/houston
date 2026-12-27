@@ -221,34 +221,25 @@ func formatPacket(fields *[]string, ob blocks.ObjectBlock, d []byte) {
 
 	if ob.IsSalvageObject {
 		*fields = append(*fields, "── Salvage Data ──")
-
-		// Byte 6: 0xFF marker
-		*fields = append(*fields, FormatFieldRaw(0x06, 0x06, "Marker",
-			fmt.Sprintf("0x%02X", d[6]),
-			"0xFF = salvage marker"))
-
-		// Byte 7: Source fleet info
-		*fields = append(*fields, FormatFieldRaw(0x07, 0x07, "SourceFleet",
-			fmt.Sprintf("0x%02X", d[7]),
-			fmt.Sprintf("byte value = 0x%02X", d[7])))
-		*fields = append(*fields, fmt.Sprintf("           %s low nibble = Fleet #%d (0-indexed: %d)",
-			TreeBranch, ob.SourceFleetID+1, ob.SourceFleetID))
-		*fields = append(*fields, fmt.Sprintf("           %s high nibble = flags: 0x%X",
-			TreeEnd, ob.SalvageSourceFlags))
 	} else {
 		*fields = append(*fields, "── Mineral Packet Data ──")
-
-		// Byte 6: Destination planet
-		*fields = append(*fields, FormatFieldRaw(0x06, 0x06, "DestPlanet",
-			fmt.Sprintf("0x%02X", d[6]),
-			fmt.Sprintf("Planet #%d", ob.DestinationPlanetID+1)))
-
-		// Byte 7: Speed byte
-		warpSpeed := ob.WarpSpeed()
-		*fields = append(*fields, FormatFieldRaw(0x07, 0x07, "Speed",
-			fmt.Sprintf("0x%02X", d[7]),
-			fmt.Sprintf("(byte >> 2) - 44 = Warp %d", warpSpeed)))
 	}
+
+	// Bytes 6-7: destination, speed and flags
+	flight := encoding.Read16(d, 6)
+	*fields = append(*fields, FormatFieldRaw(0x06, 0x07, "Flight",
+		fmt.Sprintf("0x%02X%02X", d[7], d[6]),
+		fmt.Sprintf("uint16 LE = 0x%04X", flight)))
+	if ob.IsSalvageObject {
+		*fields = append(*fields, fmt.Sprintf("           %s bits 0-9: Destination = none", TreeBranch))
+		*fields = append(*fields, fmt.Sprintf("           %s bits 10-13: Warp = 0 (salvage)", TreeBranch))
+	} else {
+		*fields = append(*fields, fmt.Sprintf("           %s bits 0-9: Destination = Planet #%d (0-indexed: %d)",
+			TreeBranch, ob.DestinationPlanetID+1, ob.DestinationPlanetID))
+		*fields = append(*fields, fmt.Sprintf("           %s bits 10-13: Warp = %d (value + 4)", TreeBranch, ob.WarpSpeed()))
+	}
+	*fields = append(*fields, fmt.Sprintf("           %s bit 14: Moved = %t", TreeBranch, ob.PacketMoved))
+	*fields = append(*fields, fmt.Sprintf("           %s bit 15: IncludeInDisplay = %t", TreeEnd, ob.IncludeInDisplay))
 
 	// Bytes 8-9: Ironium
 	*fields = append(*fields, FormatFieldRaw(0x08, 0x09, "Ironium",
@@ -289,7 +280,6 @@ func formatPacket(fields *[]string, ob blocks.ObjectBlock, d []byte) {
 	*fields = append(*fields, "── Summary ──")
 	if ob.IsSalvageObject {
 		*fields = append(*fields, fmt.Sprintf("  Salvage #%d @ (%d, %d)", ob.Number, ob.X, ob.Y))
-		*fields = append(*fields, fmt.Sprintf("  Source: Fleet #%d", ob.SourceFleetID+1))
 	} else {
 		*fields = append(*fields, fmt.Sprintf("  Packet #%d @ (%d, %d)", ob.Number, ob.X, ob.Y))
 		*fields = append(*fields, fmt.Sprintf("  Destination: Planet #%d at Warp %d", ob.DestinationPlanetID+1, ob.WarpSpeed()))

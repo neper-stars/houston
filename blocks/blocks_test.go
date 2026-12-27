@@ -784,16 +784,34 @@ func TestObjectBlockMinerals(t *testing.T) {
 	assert.Equal(t, 600, ob.TotalMinerals())
 }
 
-// TestObjectBlockWarpSpeed tests warp speed decoding for packets
-func TestObjectBlockWarpSpeed(t *testing.T) {
-	// The formula is: warp = (rawByte >> 2) - 44
-	// So rawByte = (warp + 44) * 4 for warp 5: (5+44)*4 = 196
-	ob := &ObjectBlock{PacketSpeed: 196}
-	assert.Equal(t, 5, ob.WarpSpeed())
+// TestObjectBlockFlight tests the destination, the speed and the flags of packets and salvage
+func TestObjectBlockFlight(t *testing.T) {
+	for name, tt := range map[string]struct {
+		low, high         byte
+		destination, warp int
+		moved, salvage    bool
+	}{
+		"moved":             {238, 0b1_1_0011_00, 238, 7, true, false},
+		"did not move yet":  {238, 0b1_0_0011_00, 238, 7, false, false},
+		"planet after 255":  {44, 0b1_1_1001_01, 300, 13, true, false},
+		"planet 255":        {0xFF, 0b1_1_0001_00, 255, 5, true, false},
+		"planet 511":        {0xFF, 0b1_1_1010_01, 511, 14, true, false},
+		"salvage":           {0xFF, 0b1_0_0000_11, NoPacketDestination, 0, false, true},
+		"salvage that aged": {0xFF, 0b1_1_0000_11, NoPacketDestination, 0, true, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := []byte{0x00, 0x20, 0x15, 0x05, 0x42, 0x05, tt.low, tt.high, 6, 0, 0, 0, 4, 0, 2, 0, 9, 0}
+			ob := NewObjectBlock(GenericBlock{Type: ObjectBlockType, Size: BlockSize(len(data)), Data: data, Decrypted: data})
+			assert.Equal(t, tt.destination, ob.DestinationPlanetID)
+			assert.Equal(t, tt.warp, ob.WarpSpeed())
+			assert.Equal(t, tt.moved, ob.PacketMoved)
+			assert.True(t, ob.IncludeInDisplay)
+			assert.Equal(t, tt.salvage, ob.IsSalvage())
+			assert.Equal(t, !tt.salvage, ob.IsPacket())
 
-	// For warp 10: (10+44)*4 = 216
-	ob.PacketSpeed = 216
-	assert.Equal(t, 10, ob.WarpSpeed())
+			assert.Equal(t, data, ob.Encode())
+		})
+	}
 }
 
 // TestFleetSplitBlock tests FleetSplitBlock parsing and encoding

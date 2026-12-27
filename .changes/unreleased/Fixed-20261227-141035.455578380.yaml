@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Packets and salvage: the destination of a packet was read on 8 bits instead of 10, packets to the planets 255, 511 and 767 were taken for salvage, and `WarpSpeed` was wrong for a packet that did not move yet. `PacketSpeed` is replaced by `PacketWarp` and `PacketMoved`. `SourceFleetID` and `SalvageSourceFlags` are removed, their content was wrong: the file does not tell which fleet left some salvage'
+time: 2026-12-27T14:10:35.45557838+01:00

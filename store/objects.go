@@ -51,18 +51,17 @@ type ObjectEntity struct {
 	TurnNo   int
 
 	// Packet-specific fields
-	DestinationPlanetID int
+	DestinationPlanetID int // blocks.NoPacketDestination for salvage
 	Ironium             int
 	Boranium            int
 	Germanium           int
-	PacketSpeed         int
+	PacketWarp          int // Warp factor, 0 for salvage
+	PacketMoved         bool
 	PacketMaxWeight     int // Maximum weight/capacity in kT
 	PacketDecayRate     int // Decay rate index (0-3)
 
 	// Salvage-specific fields
-	IsSalvage          bool
-	SourceFleetID      int
-	SalvageSourceFlags int // High nibble of byte 7
+	IsSalvage bool
 
 	// Raw block (preserved for re-encoding)
 	objectBlock *blocks.ObjectBlock
@@ -171,12 +170,11 @@ func newObjectEntityFromBlock(ob *blocks.ObjectBlock, source *FileSource) *Objec
 		Ironium:             ob.Ironium,
 		Boranium:            ob.Boranium,
 		Germanium:           ob.Germanium,
-		PacketSpeed:         ob.PacketSpeed,
+		PacketWarp:          ob.PacketWarp,
+		PacketMoved:         ob.PacketMoved,
 		PacketMaxWeight:     ob.PacketMaxWeight,
 		PacketDecayRate:     ob.PacketDecayRate,
 		IsSalvage:           ob.IsSalvageObject,
-		SourceFleetID:       ob.SourceFleetID,
-		SalvageSourceFlags:  ob.SalvageSourceFlags,
 		objectBlock:         ob,
 	}
 	entity.meta.AddSource(source)
