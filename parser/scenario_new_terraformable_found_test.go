@@ -8,6 +8,7 @@ import (
 
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/parser"
+	"github.com/neper-stars/houston/store"
 )
 
 type TerraformableFoundExpected struct {
@@ -93,15 +94,27 @@ func TestScenarioNewTerraformableFound(t *testing.T) {
 		for _, expectedEvent := range expected.Events {
 			switch expectedEvent.Type {
 			case "TerraformablePlanetFound":
+				// The game makes this message when it opens the turn: it is not in the
+				// file, but the planet is, and gives the same growth rate.
 				t.Run("TerraformablePlanetFound", func(t *testing.T) {
-					if len(eventsBlock.TerraformablePlanets) == 0 {
-						t.Fatal("No TerraformablePlanetFound events found")
+					gs := store.New()
+					for _, name := range []string{"game.xy", "game.m2"} {
+						raw, err := os.ReadFile("../testdata/scenario-new-terraformable-found/" + name)
+						if err != nil {
+							t.Fatal(err)
+						}
+						if err := gs.AddFile(name, raw); err != nil {
+							t.Fatal(err)
+						}
 					}
-					event := eventsBlock.TerraformablePlanets[0]
-					// Compare with tolerance for floating point
-					if math.Abs(event.GrowthRatePercent-expectedEvent.GrowthRatePercent) > 0.01 {
-						t.Errorf("Expected growth rate %.2f%%, got %.2f%%",
-							expectedEvent.GrowthRatePercent, event.GrowthRatePercent)
+					player, _ := gs.Player(1)
+					planet, ok := gs.Planet(expectedEvent.PlanetId)
+					if !ok || planet.Name != expectedEvent.PlanetName {
+						t.Fatalf("Planet %d is not %s", expectedEvent.PlanetId, expectedEvent.PlanetName)
+					}
+					growth := float64(player.GrowthRate*planet.TerraformedHabitabilityValue(gs, player)) / 100
+					if math.Abs(growth-expectedEvent.GrowthRatePercent) > 0.001 {
+						t.Errorf("Expected growth rate %.2f%%, got %.2f%%", expectedEvent.GrowthRatePercent, growth)
 					}
 				})
 
