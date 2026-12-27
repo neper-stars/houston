@@ -261,8 +261,8 @@ func TestNASARIntrinsicScannerMultiplier(t *testing.T) {
 		t.Fatal("NAS LRT not found")
 	}
 
-	// Should be √2
-	expected := 1.4142135623730951
+	// √2 as GetPlanetScannerRange rounds it in the source of Stars!: dRange * 1412 / 1000
+	expected := 1.412
 	if nas.ARIntrinsicScannerMultiplier != expected {
 		t.Errorf("NAS ARIntrinsicScannerMultiplier = %f, want %f", nas.ARIntrinsicScannerMultiplier, expected)
 	}
@@ -270,7 +270,7 @@ func TestNASARIntrinsicScannerMultiplier(t *testing.T) {
 
 func TestARNASScannerRange(t *testing.T) {
 	// Test data from in-game measurements
-	// Formula: floor(floor(sqrt(pop/10)) × √2)
+	// Formula: floor(floor(sqrt(pop/10)) × 1412 / 1000). The last one is not measured: √2 would give 999
 	tests := []struct {
 		population int64
 		expected   int
@@ -291,6 +291,7 @@ func TestARNASScannerRange(t *testing.T) {
 		{50200, 98},
 		{58800, 107},
 		{896600, 422},
+		{5000000, 998},
 	}
 
 	for _, tt := range tests {

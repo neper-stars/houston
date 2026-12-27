@@ -1,6 +1,8 @@
 package store
 
 import (
+	"math"
+
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/data"
 )
@@ -75,50 +77,66 @@ func newDesignEntityFromBlock(db *blocks.DesignBlock, owner int, source *FileSou
 	return entity
 }
 
-// GetScannerRanges returns the best normal and penetrating scanner ranges
-// from scanners equipped on this design.
-//
-// The Category field indicates the item type equipped (ItemCategoryScanner = 0x0002).
-// ItemId is 0-indexed, so we add 1 to get the scanner constant (ScannerBat=1, etc.).
+// hiddenScanners are the ranges of the items that scan without being scanners.
+var hiddenScanners = map[uint16]map[int]data.ScannerStats{
+	blocks.ItemCategoryArmor:      {data.ArmorMegaPolyShell: {NormalRange: 80, PenetratingRange: 40}},
+	blocks.ItemCategoryBeamWeapon: {data.BeamMultiContainedMunition: {NormalRange: 150, PenetratingRange: 75}},
+	blocks.ItemCategoryShield:     {data.ShieldLangstonShell: {NormalRange: 50, PenetratingRange: 25}},
+}
+
+// GetScannerRanges returns the normal and penetrating ranges of all the scanners equipped on this design,
+// and of the items that scan without being scanners. It does not know the race: see ScannerRangesFor.
 //
 // Returns (0, 0) if no scanners are equipped.
 func (d *DesignEntity) GetScannerRanges() (normal, penetrating int) {
-	if d.designBlock == nil {
-		return 0, 0
-	}
-
-	bestNormal := 0
-	bestPen := 0
-
-	for _, slot := range d.designBlock.Slots {
-		if slot.Count == 0 || slot.Category != blocks.ItemCategoryScanner {
-			continue
-		}
-
-		// ItemId is 0-indexed, scanner constants are 1-indexed
-		scannerID := slot.ItemId + 1
-		scanner := data.GetScanner(scannerID)
-
-		if scanner != nil {
-			if scanner.NormalRange > bestNormal {
-				bestNormal = scanner.NormalRange
-			}
-			if scanner.PenetratingRange > bestPen {
-				bestPen = scanner.PenetratingRange
-			}
-		}
-	}
-
-	return bestNormal, bestPen
+	return d.scannerRanges(data.ScannerStats{})
 }
 
-// GetNormalScannerRange returns the best normal scanner range from equipped scanners.
+// ScannerRangesFor returns the ranges of a ship of this design for its owner: with the scanner that some
+// races have in some hulls, and the longer range of those with No Advanced Scanners. This is
+// GetShdefScannerRange in the source of Stars!.
+func (d *DesignEntity) ScannerRangesFor(player *PlayerEntity) (normal, penetrating int) {
+	builtIn := data.ScannerStats{}
+	if prt := data.GetPRT(player.PRT); prt != nil && prt.HasFleetIntrinsicScannerForHull(d.HullId) {
+		builtIn = prt.FleetIntrinsicScannerRange(player.Tech.Electronics)
+	}
+	normal, penetrating = d.scannerRanges(builtIn)
+	if nas := data.GetLRTByCode("NAS"); nas != nil && player.HasLRT(nas.Bitmask) {
+		normal *= nas.NormalScannerMultiplier // what penetrates stays
+	}
+	return normal, penetrating
+}
+
+// scannerRanges combines scanners: the range is the 4th root of the sum of the 4th powers.
+func (d *DesignEntity) scannerRanges(builtIn data.ScannerStats) (normal, penetrating int) {
+	normal4, penetrating4 := 0.0, 0.0
+	add := func(s data.ScannerStats, count int) {
+		normal4 += math.Pow(float64(s.NormalRange), 4) * float64(count)
+		penetrating4 += math.Pow(float64(s.PenetratingRange), 4) * float64(count)
+	}
+	add(builtIn, 1)
+	if d.designBlock != nil {
+		for _, slot := range d.designBlock.Slots {
+			// ItemId is 0-indexed, the constants of the items are 1-indexed
+			if slot.Category == blocks.ItemCategoryScanner {
+				if s, ok := data.GetShipScannerStats(slot.ItemId + 1); ok {
+					add(s, slot.Count)
+				}
+			} else if s, ok := hiddenScanners[slot.Category][slot.ItemId+1]; ok {
+				add(s, slot.Count)
+			}
+		}
+	}
+	return int(math.Sqrt(math.Sqrt(normal4))), int(math.Sqrt(math.Sqrt(penetrating4)))
+}
+
+// GetNormalScannerRange returns the normal range of GetScannerRanges.
 func (d *DesignEntity) GetNormalScannerRange() int {
 	normal, _ := d.GetScannerRanges()
 	return normal
 }
 
-// GetPenetratingScannerRange returns the best penetrating scanner range from equipped scanners.
+// GetPenetratingScannerRange returns the penetrating range of GetScannerRanges.
 func (d *DesignEntity) GetPenetratingScannerRange() int {
 	_, pen := d.GetScannerRanges()
 	return pen

@@ -2,7 +2,6 @@ package store
 
 import (
 	"github.com/neper-stars/houston/blocks"
-	"github.com/neper-stars/houston/data"
 )
 
 // FleetEntity represents a fleet with full context and modification support.
@@ -337,59 +336,20 @@ func (f *FleetEntity) GetTotalMass(gs *GameStore) int64 {
 	return total
 }
 
-// GetScannerRanges returns the best scanner ranges from all ships in the fleet.
-// This handles:
-// - Equipped scanners on all ship designs
-// - PRT intrinsic scanners (e.g., JOAT Scout/Frigate/Destroyer)
-// - NAS LRT effects: 2× normal scanner range, no penetrating scanners
-// Returns (normal, penetrating) ranges.
+// GetScannerRanges returns the best (normal, penetrating) scanner ranges of the designs of the fleet, see
+// DesignEntity.ScannerRangesFor. Several ships do not see further than one.
 func (f *FleetEntity) GetScannerRanges(gs *GameStore) (int, int) {
-	bestNormal := 0
-	bestPen := 0
-
-	// Get player info for PRT and LRT
+	bestNormal, bestPen := 0, 0
 	player, hasPlayer := gs.Player(f.Owner)
-	var prt *data.PRT
-	var hasNAS bool
-	var nasLRT *data.LRT
-
-	if hasPlayer {
-		prt = data.GetPRT(player.PRT)
-		nasLRT = data.GetLRTByCode("NAS")
-		hasNAS = nasLRT != nil && player.HasLRT(nasLRT.Bitmask)
-	}
-
-	designs := f.GetDesigns(gs)
-	for _, info := range designs {
+	for _, info := range f.GetDesigns(gs) {
 		if info.Design == nil || info.Count <= 0 {
 			continue
 		}
-
-		var normal, pen int
-
-		// Check if this PRT has intrinsic scanner for this hull type (e.g., JOAT)
-		if prt != nil && prt.HasFleetIntrinsicScannerForHull(info.Design.HullId) {
-			// Use intrinsic scanner for this hull
-			intrinsic := prt.FleetIntrinsicScannerRange(player.Tech.Electronics)
-			normal = intrinsic.NormalRange
-			pen = intrinsic.PenetratingRange
-		} else {
-			// Use equipped scanner
-			normal, pen = info.Design.GetScannerRanges()
+		normal, pen := info.Design.GetScannerRanges()
+		if hasPlayer {
+			normal, pen = info.Design.ScannerRangesFor(player)
 		}
-
-		// Apply NAS effects: 2× normal range, no penetrating
-		if hasNAS && nasLRT != nil {
-			normal *= nasLRT.NormalScannerMultiplier
-			pen = 0
-		}
-
-		if normal > bestNormal {
-			bestNormal = normal
-		}
-		if pen > bestPen {
-			bestPen = pen
-		}
+		bestNormal, bestPen = max(bestNormal, normal), max(bestPen, pen)
 	}
 	return bestNormal, bestPen
 }

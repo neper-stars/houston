@@ -61,7 +61,7 @@ type LRT struct {
 	// Scanners (NAS)
 	NoAdvancedScanners           bool    // NAS: true (no penetrating scanners)
 	NormalScannerMultiplier      int     // NAS: 2 (2× normal scanner range for equipped scanners)
-	ARIntrinsicScannerMultiplier float64 // NAS: √2 ≈ 1.414 (multiplier for AR intrinsic scanner)
+	ARIntrinsicScannerMultiplier float64 // NAS: 1.412, for √2 (multiplier for AR intrinsic scanner)
 
 	// Starting population (LSP)
 	StartingPopulationModifier float64 // LSP: 0.70 (30% fewer colonists)
@@ -219,7 +219,7 @@ var AllLRTs = []LRT{
 		PointCost:                    325,
 		NoAdvancedScanners:           true,
 		NormalScannerMultiplier:      2,
-		ARIntrinsicScannerMultiplier: 1.4142135623730951, // math.Sqrt2
+		ARIntrinsicScannerMultiplier: 1.412, // √2, as the game rounds it
 	},
 
 	// 11: LSP - Low Starting Population
@@ -339,19 +339,19 @@ const (
 )
 
 // ARNASScannerRange calculates the scanner range for an AR player with NAS LRT.
-// Formula: floor(floor(sqrt(pop/10)) × √2)
+// Formula: floor(floor(sqrt(pop/10)) × 1412 / 1000)
 // The base AR intrinsic scanner range is first truncated to an integer,
-// then multiplied by √2, and truncated again.
+// then multiplied by 1.412, and truncated again.
 func ARNASScannerRange(population int64) int {
 	if population <= 0 {
 		return 0
 	}
 	// Base AR range (truncated)
 	baseRange := int(math.Sqrt(float64(population) / 10.0))
-	// Apply NAS √2 multiplier
+	// In thousandths: the multiplier has no exact representation
 	nas := GetLRTByCode("NAS")
 	if nas == nil || nas.ARIntrinsicScannerMultiplier == 0 {
 		return baseRange
 	}
-	return int(float64(baseRange) * nas.ARIntrinsicScannerMultiplier)
+	return baseRange * int(math.Round(nas.ARIntrinsicScannerMultiplier*1000)) / 1000
 }

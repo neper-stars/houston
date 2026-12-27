@@ -340,6 +340,16 @@ func GetPlanetaryScanner(id int) *PlanetaryScanner {
 // GetBestPlanetaryScanner returns the best planetary scanner available at the given tech levels.
 // Returns the scanner definition and the scanner ID.
 func GetBestPlanetaryScanner(tech TechRequirements) (*PlanetaryScanner, int) {
+	return bestPlanetaryScanner(tech, true)
+}
+
+// GetBestNormalPlanetaryScanner is GetBestPlanetaryScanner for the races with No Advanced Scanners: they cannot
+// have those that penetrate.
+func GetBestNormalPlanetaryScanner(tech TechRequirements) (*PlanetaryScanner, int) {
+	return bestPlanetaryScanner(tech, false)
+}
+
+func bestPlanetaryScanner(tech TechRequirements, penetrating bool) (*PlanetaryScanner, int) {
 	// Ordered from best to worst
 	scanners := []int{
 		PlanetaryScannerSnooper620,
@@ -355,7 +365,7 @@ func GetBestPlanetaryScanner(tech TechRequirements) (*PlanetaryScanner, int) {
 
 	for _, id := range scanners {
 		scanner := PlanetaryScanners[id]
-		if scanner.Tech.CanBuildWith(tech) {
+		if (penetrating || scanner.PenetratingRange == 0) && scanner.Tech.CanBuildWith(tech) {
 			return scanner, id
 		}
 	}

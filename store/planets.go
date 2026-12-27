@@ -147,89 +147,47 @@ func (p *PlanetEntity) DetectionLevelName() string {
 	}
 }
 
-// GetScannerRanges returns the best scanner ranges for this planet.
-// This handles:
-// - Planetary scanner (based on owner's tech level, if ScannerID is valid)
-// - Starbase scanner (if HasStarbase)
-// - AR PRT intrinsic scanner (sqrt(population/10), or √2 multiplier with NAS)
-// - NAS LRT effects: 2× normal scanner range, no penetrating scanners
-// Returns (normal, penetrating) ranges in light-years.
+// GetScannerRanges returns the (normal, penetrating) scanner ranges of this planet, in light-years. This is
+// GetPlanetScannerRange in the source of Stars!:
+//   - the planetary scanner is the best that the technology of the owner allows
+//   - with No Advanced Scanners it does not penetrate, and sees twice as far
+//   - an Alternate Reality race sees by itself, according to its population, and penetrates half as far from an
+//     Ultra Station or a Death Star, unless it has No Advanced Scanners
+//
+// The items of a starbase do not count.
 func (p *PlanetEntity) GetScannerRanges(gs *GameStore) (int, int) {
 	if p.Owner < 0 {
 		return 0, 0
 	}
-
-	bestNormal := 0
-	bestPen := 0
-
 	player, ok := gs.Player(p.Owner)
 	if !ok {
 		return 0, 0
 	}
+	nas := data.GetLRTByCode("NAS")
+	hasNAS := nas != nil && player.HasLRT(nas.Bitmask)
 
-	// Check for NAS LRT
-	nasLRT := data.GetLRTByCode("NAS")
-	hasNAS := nasLRT != nil && player.HasLRT(nasLRT.Bitmask)
-
-	// 1. Planetary scanner (if planet has scanner building)
-	if p.HasScanner() {
-		scanner, _ := data.GetBestPlanetaryScanner(player.Tech)
-		if scanner != nil {
-			scanNormal := scanner.NormalRange
-			scanPen := scanner.PenetratingRange
-
-			// Apply NAS effects: 2× normal range, no penetrating
-			if hasNAS {
-				scanNormal *= nasLRT.NormalScannerMultiplier
-				scanPen = 0
-			}
-
-			if scanNormal > bestNormal {
-				bestNormal = scanNormal
-			}
-			if scanPen > bestPen {
-				bestPen = scanPen
+	if prt := data.GetPRT(player.PRT); prt != nil && prt.HasIntrinsicScanner {
+		if hasNAS {
+			return data.ARNASScannerRange(p.Population), 0
+		}
+		normal := prt.IntrinsicScannerRange(p.Population)
+		if p.HasStarbase {
+			if starbase, ok := gs.StarbaseDesign(p.Owner, p.StarbaseDesign); ok && starbase.HullId >= data.HullUltraStation {
+				return normal, normal / 2
 			}
 		}
+		return normal, 0
 	}
 
-	// 2. Starbase scanner (if planet has starbase)
-	if p.HasStarbase {
-		if starbase, ok := gs.StarbaseDesign(p.Owner, p.StarbaseDesign); ok {
-			sbNormal, sbPen := starbase.GetScannerRanges()
-
-			// Apply NAS effects: 2× normal range, no penetrating
-			if hasNAS {
-				sbNormal *= nasLRT.NormalScannerMultiplier
-				sbPen = 0
-			}
-
-			if sbNormal > bestNormal {
-				bestNormal = sbNormal
-			}
-			if sbPen > bestPen {
-				bestPen = sbPen
-			}
-		}
-
-		// 3. AR PRT intrinsic scanner
-		if prt := data.GetPRT(player.PRT); prt != nil && prt.HasIntrinsicScanner {
-			var arRange int
-			if hasNAS {
-				// AR + NAS: use √2 multiplier formula
-				arRange = data.ARNASScannerRange(p.Population)
-			} else {
-				// AR without NAS: normal formula sqrt(population/10)
-				arRange = prt.IntrinsicScannerRange(p.Population)
-			}
-			if arRange > bestNormal {
-				bestNormal = arRange
-			}
-			// AR intrinsic scanner is normal-only, no penetrating
-		}
+	if !p.HasScanner() {
+		return 0, 0
 	}
-
-	return bestNormal, bestPen
+	if hasNAS {
+		scanner, _ := data.GetBestNormalPlanetaryScanner(player.Tech)
+		return scanner.NormalRange * nas.NormalScannerMultiplier, 0
+	}
+	scanner, _ := data.GetBestPlanetaryScanner(player.Tech)
+	return scanner.NormalRange, scanner.PenetratingRange
 }
 
 // qualityFromPlanetBlock determines data quality from planet flags.
