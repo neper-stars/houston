@@ -299,38 +299,25 @@ func (d *DesignEntity) HasTachyonDetector() bool {
 	return d.GetTachyonCount() > 0
 }
 
-// GetMinesweepRate returns the total minesweeping rate for this design.
-// Minesweeping is done by beam weapons. Each beam weapon sweeps mines
-// at a rate of: (weapon power) * (count) * (gattling bonus if applicable)
-// Gattling weapons (Mini Gun, Gatling Gun, etc.) are 4x more effective.
+// GetMinesweepRate returns how many mines this design sweeps per year: for each beam weapon that is not a sapper,
+// its power multiplied by the square of its range. Gatlings count for a range of 4, and starbases see one further.
 func (d *DesignEntity) GetMinesweepRate() int {
-	if d.designBlock == nil {
-		return 0
-	}
-
-	totalSweep := 0
-
-	for _, slot := range d.designBlock.Slots {
-		if slot.Count == 0 || slot.Category != blocks.ItemCategoryBeamWeapon {
+	total := 0
+	for _, item := range d.ItemsByCategory(blocks.ItemCategoryBeamWeapon) {
+		beam := data.GetBeamWeapon(item.ItemID)
+		if beam == nil || beam.IsSapper {
 			continue
 		}
-
-		itemID := slot.ItemId + 1
-		beam := data.GetBeamWeapon(itemID)
-		if beam == nil {
-			continue
-		}
-
-		// Minesweeping rate = power * count
-		// Gattling weapons are 4x effective at sweeping
-		rate := beam.Power * slot.Count
+		reach := beam.Range
 		if beam.IsGatling {
-			rate *= 4
+			reach = 4
 		}
-		totalSweep += rate
+		if d.IsStarbase {
+			reach++
+		}
+		total += beam.Power * reach * reach * item.Count
 	}
-
-	return totalSweep
+	return total
 }
 
 // HasMinesweep returns true if this design can sweep mines.
@@ -512,7 +499,8 @@ func (d *DesignEntity) HasMining() bool {
 	return d.GetMiningRate() > 0
 }
 
-// GetMinelayingRate returns the mines per year this design can lay, by mine type.
+// GetMinelayingRate returns the mines per year this design can lay, by mine type. The hulls of mine layers
+// lay twice as many, and the Multi Contained Munition lays normal mines too.
 // Returns (normal, heavy, speed) mine laying rates.
 func (d *DesignEntity) GetMinelayingRate() (normal, heavy, speed int) {
 	if d.designBlock == nil {
@@ -540,8 +528,19 @@ func (d *DesignEntity) GetMinelayingRate() (normal, heavy, speed int) {
 		}
 	}
 
+	for _, item := range d.ItemsByCategory(blocks.ItemCategoryBeamWeapon) {
+		if item.ItemID == data.BeamMultiContainedMunition {
+			normal += munitionMines * item.Count
+		}
+	}
+	if d.HullId == data.HullMiniMineLayer || d.HullId == data.HullSuperMineLayer {
+		normal, heavy, speed = 2*normal, 2*heavy, 2*speed
+	}
 	return normal, heavy, speed
 }
+
+// munitionMines is what a Multi Contained Munition lays per year.
+const munitionMines = 40
 
 // HasMinelaying returns true if this design can lay mines.
 func (d *DesignEntity) HasMinelaying() bool {
