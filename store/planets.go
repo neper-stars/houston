@@ -66,6 +66,10 @@ type PlanetEntity struct {
 	// Starbase design slot (if HasStarbase)
 	StarbaseDesign int
 
+	// Mass driver of the starbase: destination (planet ID + 1, 0 = none) and speed of the packets (0 = none)
+	MassDriverDest int
+	MassDriverWarp int
+
 	// Route (if has route): planet ID + 1, 0 = none
 	RouteTarget int
 
@@ -249,6 +253,8 @@ func newPlanetEntityFromBlock(pb *blocks.PartialPlanetBlock, source *FileSource)
 		// Population in Stars! files is stored in 100s of colonists
 		Population:     pb.Population * 100,
 		StarbaseDesign: pb.StarbaseDesign,
+		MassDriverDest: pb.MassDriverDest,
+		MassDriverWarp: pb.MassDriverWarp,
 		RouteTarget:    pb.RouteTarget,
 		planetBlock:    pb,
 	}

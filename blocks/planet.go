@@ -86,6 +86,7 @@ type PartialPlanetBlock struct {
 	StarbaseBytes      []byte // Full starbase data (4 bytes for full planet)
 	MassDriverDest     int    // Mass driver destination planet (display ID, 0 = none)
 	MassDriverDestZero bool   // True if destination is explicitly planet 0 vs no destination
+	MassDriverWarp     int    // Speed of the packets, 0 without destination
 
 	// Route (if HasRoute)
 	RouteTarget int // Route destination (display ID, 0 = none)
@@ -254,8 +255,12 @@ func (pb *PartialPlanetBlock) decode(isPlanet bool) {
 			pb.StarbaseDesign = int(data[index] & 0x0F)
 			// Bytes 2-3: mass driver destination (display ID, bits 0-9)
 			// and speed of the packets - 4 (bits 10-13)
-			pb.MassDriverDest = int(encoding.Read16(data, index+2) & 0x3FF)
+			driver := int(encoding.Read16(data, index+2))
+			pb.MassDriverDest = driver & 0x3FF
 			pb.MassDriverDestZero = pb.MassDriverDest == 0
+			if pb.MassDriverDest != 0 {
+				pb.MassDriverWarp = driver>>10&0xF + minPacketWarp
+			}
 			index += 4
 		} else {
 			// Partial planet has 1 byte with design number
@@ -274,6 +279,19 @@ func (pb *PartialPlanetBlock) decode(isPlanet bool) {
 	if index+2 == len(data) {
 		pb.Turn = int(encoding.Read16(data, index))
 	}
+}
+
+// minPacketWarp is the speed that files write as 0.
+const minPacketWarp = 4
+
+// MassDriverWord returns bits 0-13 of the last 2 bytes of the starbase: the destination of the mass driver and
+// the speed of its packets.
+func (pb *PartialPlanetBlock) MassDriverWord() uint16 {
+	if pb.MassDriverDest == 0 {
+		return 0
+	}
+	warp := min(max(pb.MassDriverWarp-minPacketWarp, 0), 0xF)
+	return uint16(pb.MassDriverDest&0x3FF | warp<<10)
 }
 
 // Encode returns the raw block data bytes (without the 2-byte block header).
