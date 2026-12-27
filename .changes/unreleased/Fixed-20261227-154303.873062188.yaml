@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`PlanetsBlock.GetVictoryConditions` never needs more criteria than those in use'
+time: 2026-12-27T15:43:03.873062188+01:00

@@ -358,6 +358,17 @@ func (p *PlanetsBlock) GetVictoryConditions() DecodedVictoryConditions {
 	// [8] Meets N criteria (special: value is directly the count, 1-7)
 	_, idx = decode(p.VictoryConditions[data.VictoryIdxNumCriteriaMet])
 	vc.NumCriteriaMetValue, _ = data.GetVictoryValue(data.VictoryIdxNumCriteriaMet, idx)
+	// Never more than the conditions in use, as GetVCVal of the original
+	inUse := 0
+	for _, enabled := range []bool{
+		vc.OwnsPercentPlanetsEnabled, vc.AttainTechLevelEnabled, vc.ExceedScoreEnabled, vc.ExceedSecondPlaceEnabled,
+		vc.ProductionCapacityEnabled, vc.OwnCapitalShipsEnabled, vc.HighestScoreYearsEnabled,
+	} {
+		if enabled {
+			inUse++
+		}
+	}
+	vc.NumCriteriaMetValue = min(vc.NumCriteriaMetValue, inUse)
 
 	// [9] Min years before winner declared
 	_, idx = decode(p.VictoryConditions[data.VictoryIdxMinYearsBeforeWin])
