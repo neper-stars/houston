@@ -133,13 +133,15 @@ func (gs *GameStore) CResourcesAtPlanet(planet *PlanetEntity, player *PlayerEnti
 	if prt == blocks.PRTAlternateReality {
 		// Path A: Alternate Reality (AR) Race
 		// AR races don't use factories - they use orbital bases instead
-		// resources = floor(sqrt((energyTech × population) / popEfficiency))
+		// resources = floor(sqrt((energyTech × population) / popEfficiency) × value / 10 + 0.999)
+		// where the value of the planet counts for 25% at least
 		energyTech := player.Tech.Energy
 		if energyTech < 1 {
 			energyTech = 1
 		}
 		if popEfficiency > 0 {
-			resources = int(math.Sqrt(float64(energyTech) * float64(effectivePop) / float64(popEfficiency)))
+			value := max(25, gs.PctPlanetDesirability(planet, player))
+			resources = int(math.Sqrt(float64(energyTech)*float64(effectivePop)/float64(popEfficiency))*float64(value)/10 + 0.999)
 		}
 	} else {
 		// Path B: Standard Races (All Other PRTs)

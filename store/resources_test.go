@@ -10,7 +10,6 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/store"
 )
 
@@ -37,7 +36,7 @@ func TestResources_MatchTheGame(t *testing.T) {
 		}
 		player, ok := gs.Player(number - 1)
 		stored := gs.PlayerScore(number - 1)
-		if !ok || !player.HasFullData || stored == nil || player.PRT == blocks.PRTAlternateReality {
+		if !ok || !player.HasFullData || stored == nil {
 			return nil
 		}
 		total := 0
