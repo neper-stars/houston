@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"github.com/neper-stars/houston/blocks"
+	"github.com/neper-stars/houston/encoding"
 )
 
 const (
@@ -97,7 +98,7 @@ func (f *File) shipTransfer(fleet, other int, ships map[int]int) (*blocks.MoveSh
 func (f *File) RenameFleet(fleet int, name string) error {
 	if err := errors.Join(
 		f.checkFleet(fleet),
-		inRange("length of the fleet name", len(name), 1, maxFleetName),
+		inRange("length of the fleet name", encoding.Length(name), 1, maxFleetName),
 	); err != nil {
 		return err
 	}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/neper-stars/houston/blocks"
+	"github.com/neper-stars/houston/encoding"
 )
 
 const (
@@ -28,7 +29,7 @@ func Validate(r *Race, finalize ...bool) []ValidationError {
 			Field:   "SingularName",
 			Message: "singular name is required",
 		})
-	} else if len(r.SingularName) > 32 {
+	} else if encoding.Length(r.SingularName) > 32 {
 		errors = append(errors, ValidationError{
 			Field:   "SingularName",
 			Message: "singular name must be at most 32 characters",
@@ -36,7 +37,7 @@ func Validate(r *Race, finalize ...bool) []ValidationError {
 	}
 
 	// Plural name is optional (Stars! allows empty plural names in predefined races)
-	if len(r.PluralName) > 32 {
+	if encoding.Length(r.PluralName) > 32 {
 		errors = append(errors, ValidationError{
 			Field:   "PluralName",
 			Message: "plural name must be at most 32 characters",

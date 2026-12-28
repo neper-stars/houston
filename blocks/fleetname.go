@@ -38,8 +38,8 @@ func DefaultFleetName(designName string, designs, fleetNumber int) string {
 		return fmt.Sprintf("Fleet #%d", fleetNumber+1)
 	}
 	if designs > 1 {
-		if len(designName) > maxFleetDesignName {
-			designName = designName[:maxFleetDesignName]
+		if letters := []rune(designName); len(letters) > maxFleetDesignName {
+			designName = string(letters[:maxFleetDesignName])
 		}
 		designName += "+"
 	}

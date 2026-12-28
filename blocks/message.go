@@ -93,7 +93,7 @@ func decodeHexAscii(hexChars string, byteSize int) string {
 	if byteSize > len(bytes) {
 		byteSize = len(bytes)
 	}
-	return string(bytes[:byteSize])
+	return encoding.FromFile(bytes[:byteSize])
 }
 
 // Encode returns the raw block data bytes (without the 2-byte block header).

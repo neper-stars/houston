@@ -6,6 +6,7 @@ import (
 
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/data"
+	"github.com/neper-stars/houston/encoding"
 )
 
 const (
@@ -111,7 +112,7 @@ func (f *File) CheckDesign(d Design) error {
 		return fmt.Errorf("%w: unknown hull %d", ErrInvalidOrder, d.Hull)
 	}
 	err := errors.Join(
-		inRange("length of the design name", len(d.Name), 1, maxDesignName),
+		inRange("length of the design name", encoding.Length(d.Name), 1, maxDesignName),
 		inRange("picture", d.Picture, 0, picturesPerHull-1),
 		inRange("number of slots used", len(d.Parts), 0, len(hull.Slots)),
 	)

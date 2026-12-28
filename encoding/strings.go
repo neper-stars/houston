@@ -58,8 +58,7 @@ func DecodeHexStarsString(hexChars string, byteSize int) (string, error) {
 				return "", err
 			}
 
-			theChar := byte(parsed & 0xff)
-			result.WriteByte(theChar)
+			result.WriteRune(toRune(byte(parsed & 0xff)))
 			// Advance passed the two characters we decoded
 			t += 2
 		default:
@@ -158,9 +157,7 @@ const hexDigits = "0123456789ABCDEF"
 func EncodeHexStarsString(text string) string {
 	var hexChars strings.Builder
 
-	for i := 0; i < len(text); i++ {
-		thisChar := text[i]
-
+	for _, thisChar := range ToFile(text) {
 		// Check if this character is one that will be encoded with 1 nibble
 		index := strings.IndexByte(encodesOneNibble, thisChar)
 		if index >= 0 {

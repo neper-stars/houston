@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/neper-stars/houston/blocks"
+	"github.com/neper-stars/houston/encoding"
 )
 
 const (
@@ -36,7 +37,7 @@ func (f *File) SetBattlePlan(id int, p BattlePlan) error {
 	}
 	if err := errors.Join(
 		inRange("battle plan", id, 0, min(f.battlePlans, maxBattlePlan)),
-		inRange("length of the plan name", len(p.Name), 1, maxBattlePlanName),
+		inRange("length of the plan name", encoding.Length(p.Name), 1, maxBattlePlanName),
 		inRange("tactic", p.Tactic, blocks.TacticDisengage, blocks.TacticMaximizeDamage),
 		inRange("primary target", p.PrimaryTarget, blocks.TargetNone, blocks.TargetFreighters),
 		inRange("secondary target", p.SecondaryTarget, blocks.TargetNone, blocks.TargetFreighters),
