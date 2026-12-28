@@ -100,8 +100,8 @@ type PlanetsBlock struct {
 	//   Bit 2: Single Player (?)
 	//   Bit 3: Unknown
 	//   Bit 4: Computer Alliances
-	//   Bit 5: Public Scores
-	//   Bit 6: Accelerated BBS Play
+	//   Bit 5: Accelerated BBS Play
+	//   Bit 6: Public Scores
 	//   Bit 7: No Random Events
 	//   Bit 8: Galaxy Clumping
 	GameSettings uint16

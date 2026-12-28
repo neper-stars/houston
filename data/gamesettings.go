@@ -37,15 +37,14 @@ const (
 	// against human players.
 	GameSettingComputerAlliances = 1 << 4 // Bit 4
 
+	// GameSettingAcceleratedBBS makes the players start with more people and
+	// better homeworlds, for shorter games.
+	GameSettingAcceleratedBBS = 1 << 5 // Bit 5
+
 	// GameSettingPublicScores makes all player scores visible to everyone.
 	// When enabled, players can see each other's scores throughout the game
 	// rather than only at the end or through espionage.
-	GameSettingPublicScores = 1 << 5 // Bit 5
-
-	// GameSettingAcceleratedBBS enables accelerated play mode designed for
-	// BBS (Bulletin Board System) games. This mode has faster turn processing
-	// and was originally designed for play-by-email or BBS-style games.
-	GameSettingAcceleratedBBS = 1 << 6 // Bit 6
+	GameSettingPublicScores = 1 << 6 // Bit 6
 
 	// GameSettingNoRandomEvents disables random game events such as comet
 	// strikes, mystery traders, and other random occurrences. When enabled,

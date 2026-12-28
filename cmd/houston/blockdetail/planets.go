@@ -101,10 +101,10 @@ func FormatPlanets(block blocks.Block, index int) string {
 		TreeBranch, (pb.GameSettings&0x08) != 0))
 	fields = append(fields, fmt.Sprintf("           %s bit4: ComputerAlliances = %v",
 		TreeBranch, pb.HasGameSetting(data.GameSettingComputerAlliances)))
-	fields = append(fields, fmt.Sprintf("           %s bit5: PublicScores = %v",
-		TreeBranch, pb.HasGameSetting(data.GameSettingPublicScores)))
-	fields = append(fields, fmt.Sprintf("           %s bit6: AcceleratedBBSPlay = %v",
+	fields = append(fields, fmt.Sprintf("           %s bit5: AcceleratedBBSPlay = %v",
 		TreeBranch, pb.HasGameSetting(data.GameSettingAcceleratedBBS)))
+	fields = append(fields, fmt.Sprintf("           %s bit6: PublicScores = %v",
+		TreeBranch, pb.HasGameSetting(data.GameSettingPublicScores)))
 	fields = append(fields, fmt.Sprintf("           %s bit7: NoRandomEvents = %v",
 		TreeBranch, pb.HasGameSetting(data.GameSettingNoRandomEvents)))
 	fields = append(fields, fmt.Sprintf("           %s bit8: GalaxyClumping = %v",
