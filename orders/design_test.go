@@ -147,3 +147,20 @@ func TestPartsOfSomeHulls(t *testing.T) {
 		}
 	}
 }
+
+// The host refuses the whole order file when a design is the one of another player (FRunLogRecord).
+func TestDesigns_OfEachPlayer(t *testing.T) {
+	for player := range 2 {
+		f := startOrdersOf(t, player)
+		require.NoError(t, f.CreateDesign(12, scoutWith("Mine", data.EngineQuickJump5, orders.Part{})))
+		require.NoError(t, f.DeleteDesign(12, false))
+		list := written(t, f)
+		require.Len(t, list, 2)
+		for _, b := range list {
+			change, ok := b.(blocks.DesignChangeBlock)
+			require.True(t, ok)
+			assert.Equal(t, player, change.OwnerPlayerId)
+			assert.Equal(t, player, int(change.Decrypted[0]>>4))
+		}
+	}
+}

@@ -63,7 +63,7 @@ func (f *File) DeleteDesign(number int, starbase bool) error {
 	if _, exists := f.designs[key]; !exists {
 		return fmt.Errorf("%w: design %d does not exist", ErrInvalidOrder, number)
 	}
-	b := blocks.DesignChangeBlock{IsDelete: true, DesignToDelete: number, IsStarbase: starbase}
+	b := blocks.DesignChangeBlock{OwnerPlayerId: f.Player(), IsDelete: true, DesignToDelete: number, IsStarbase: starbase}
 	f.add(blocks.DesignChangeBlockType, b.Encode())
 	delete(f.designs, key)
 	return nil
@@ -98,7 +98,7 @@ func (f *File) writeDesign(key designKey, d Design, isNew bool) error {
 			design.Armor += p.Count * armorOf(p)
 		}
 	}
-	b := blocks.DesignChangeBlock{Design: &design, IsNew: isNew}
+	b := blocks.DesignChangeBlock{OwnerPlayerId: f.Player(), Design: &design, IsNew: isNew}
 	f.add(blocks.DesignChangeBlockType, b.Encode())
 	f.designs[key] = false
 	return nil

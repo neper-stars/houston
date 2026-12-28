@@ -288,6 +288,9 @@ func (db *DesignBlock) Encode() []byte {
 type DesignChangeBlock struct {
 	GenericBlock
 
+	// OwnerPlayerId is who gives the order (0-15). The host refuses the whole order file when it is another player.
+	OwnerPlayerId int
+
 	// If IsDelete is true, this block represents a design deletion
 	IsDelete       bool
 	DesignToDelete int  // Design number to delete (0-15)
@@ -316,6 +319,8 @@ func (dcb *DesignChangeBlock) decode() error {
 	if len(data) < 2 {
 		return nil
 	}
+
+	dcb.OwnerPlayerId = int(data[0] >> 4)
 
 	// Check if this is a deletion (first nibble is 0)
 	if data[0]%16 == 0 {
@@ -358,10 +363,10 @@ func (dcb *DesignChangeBlock) decode() error {
 func (dcb *DesignChangeBlock) Encode() []byte {
 	if dcb.IsDelete {
 		// Deletion format: 2 bytes
-		// Byte 0: 0 (first nibble = 0 indicates deletion)
+		// Byte 0: owner << 4 (first nibble = 0 indicates deletion)
 		// Byte 1: (isStarbase << 4) | designNumber
 		data := make([]byte, 2)
-		data[0] = 0
+		data[0] = byte(dcb.OwnerPlayerId << 4)
 		data[1] = byte(dcb.DesignToDelete & 0x0F)
 		if dcb.IsStarbase {
 			data[1] |= 0x10
@@ -377,7 +382,7 @@ func (dcb *DesignChangeBlock) Encode() []byte {
 	designData := dcb.Design.Encode()
 	data := make([]byte, 2+len(designData))
 
-	data[0] = 1
+	data[0] = byte(dcb.OwnerPlayerId<<4) | 1
 	data[1] = 0x60 | byte(dcb.Design.DesignNumber&0x0F)
 	if dcb.Design.IsStarbase {
 		data[1] |= 0x10
