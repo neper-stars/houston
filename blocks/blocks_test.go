@@ -2,7 +2,9 @@ package blocks
 
 import (
 	"os"
+	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -430,6 +432,17 @@ func TestMessageBlockRoundTrip(t *testing.T) {
 			assert.Equal(t, original, encoded,
 				"message %d encode mismatch", i)
 		})
+	}
+}
+
+// The game does not compress a text that would be longer. Such a message was too long for its block.
+func TestMessageBlockWithoutCompression(t *testing.T) {
+	for _, text := range []string{"#", "@#é~\r\n#", strings.Repeat("#", 968)} {
+		encoded := (&MessageBlock{SenderId: 1, ReceiverId: 2, Message: text}).Encode()
+		assert.Len(t, encoded, 12+utf8.RuneCountInString(text)+1, "with a zero at the end")
+		assert.Equal(t, int16(-utf8.RuneCountInString(text)-1), int16(encoding.Read16(encoded, 10))) //nolint:gosec // signed in the file
+		assert.Zero(t, encoded[len(encoded)-1])
+		assert.Equal(t, text, NewMessageBlock(GenericBlock{Type: MessageBlockType, Decrypted: encoded}).Message)
 	}
 }
 

@@ -129,6 +129,15 @@ func encodeStarsMessage(message string) []byte {
 		hexChars += "F"
 	}
 
+	// Like the game, no compression when the text would be longer. The length is then the complement, and does not
+	// count the zero at the end.
+	if text := encoding.ToFile(message); len(hexChars)/2 > len(text) {
+		result := make([]byte, 2+len(text)+1)
+		encoding.Write16(result, 0, ^uint16(len(text))) //nolint:gosec // a message is short
+		copy(result[2:], text)
+		return result
+	}
+
 	// Convert hex chars to bytes
 	textBytes := encoding.HexToByteArray(hexChars)
 
