@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Mass of fleets and cloaking (`FleetEntity.CloakPercent`): the parts of the ships count, and the units of each ship in proportion to its mass'
-time: 2026-12-27T14:52:57.344035767+01:00

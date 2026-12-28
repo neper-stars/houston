@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Names and messages with letters outside ASCII ("é") are read and written in the character set of the game (Windows-1252): the strings were not valid UTF-8, and written wrong'
-time: 2026-12-28T01:01:00.12+01:00

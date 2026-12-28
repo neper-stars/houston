@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Messages of the players: a text that compression would make longer is written without it, like the game does (`MessageBlock.Encode`)'
-time: 2026-12-28T01:02:00.12+01:00

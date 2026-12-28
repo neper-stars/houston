@@ -1,3 +1,0 @@
-kind: Fixed
-body: An empty default production template is written as such in the orders, instead of an empty block that the host ignores
-time: 2026-12-27T21:30:53.981534113+01:00

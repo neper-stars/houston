@@ -1,3 +1,0 @@
-kind: Fixed
-body: A damaged or truncated file gives an error (parser.ErrDamagedFile) instead of a panic
-time: 2026-12-27T14:32:35.048788234+01:00
