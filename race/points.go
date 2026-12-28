@@ -684,12 +684,14 @@ func getPlanetHabitability(r *Race, grav, temp, rad int) int64 {
 				var habRadius, tmp int
 				if habCenter > habValue {
 					habRadius = habCenter - habLower
-					fromIdeal /= habRadius
 					tmp = habCenter - habValue
 				} else {
 					habRadius = habUpper - habCenter
-					fromIdeal /= habRadius
 					tmp = habValue - habCenter
+				}
+				// The radius is 0 in the center of an invalid race without tolerance
+				if habRadius > 0 {
+					fromIdeal /= habRadius
 				}
 				poorPlanetMod := tmp*2 - habRadius
 				fromIdeal = habMaxValue - fromIdeal

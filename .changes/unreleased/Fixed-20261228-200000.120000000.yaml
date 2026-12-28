@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Races: calculating the points of a race whose tolerance to an environment is 0, as in a damaged race file, made the program panic (`race.CalculatePoints`)'
+time: 2026-12-28T20:00:00.12+01:00

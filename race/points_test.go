@@ -244,6 +244,17 @@ func TestGetPlanetHabitability(t *testing.T) {
 	}
 }
 
+func TestPointsWithoutTolerance(t *testing.T) {
+	// Damaged race files can have a width of 0: the points mean nothing, but they must not panic
+	r := Default()
+	r.GravityWidth, r.TemperatureWidth, r.RadiationWidth = 0, 0, 0
+	CalculatePoints(r)
+
+	if hab := getPlanetHabitability(r, 50, 50, 50); hab != 100 {
+		t.Errorf("the center should be perfect, got %d", hab)
+	}
+}
+
 func TestGetPlanetHabitabilityImmune(t *testing.T) {
 	r := Default()
 	r.GravityImmune = true
