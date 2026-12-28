@@ -54,7 +54,12 @@ func TestTransferCargo_Invalid(t *testing.T) {
 	f := startOrders(t)
 	assert.ErrorIs(t, f.TransferCargo(freighter, atHome, orders.Cargo{}), orders.ErrInvalidOrder)
 	assert.ErrorIs(t, f.TransferCargo(freighter, orders.AtPoint(1, 1), orders.Cargo{Ironium: 1}), orders.ErrInvalidOrder)
-	assert.ErrorIs(t, f.TransferCargo(freighter, atHome, orders.Cargo{Ironium: 40000}), orders.ErrInvalidOrder)
+	assert.ErrorIs(t, f.TransferCargo(freighter, atHome, orders.Cargo{Ironium: 1 << 31}), orders.ErrInvalidOrder)
+	object := orders.AtObject(1, homeX, homeY)
+	assert.ErrorIs(t, f.TransferCargo(freighter, object, orders.Cargo{Colonists: 1}), orders.ErrInvalidOrder)
+	assert.ErrorIs(t, f.TransferCargo(freighter, object, orders.Cargo{Fuel: 1}), orders.ErrInvalidOrder)
+	assert.ErrorIs(t, f.Jettison(freighter, orders.Cargo{}), orders.ErrInvalidOrder)
+	assert.ErrorIs(t, f.Jettison(freighter, orders.Cargo{Ironium: 1 << 31}), orders.ErrInvalidOrder)
 	assert.Zero(t, f.Len())
 }
 
@@ -85,4 +90,60 @@ func TestGiveMinerals(t *testing.T) {
 	assert.ErrorIs(t, f.GiveMinerals(homeworld, atHome, 1, 0, 0), orders.ErrInvalidOrder)
 	assert.ErrorIs(t, f.GiveMinerals(homeworld, orders.AtFleet(me, freighter, homeX, homeY), 1, 0, 0), orders.ErrInvalidOrder)
 	assert.Equal(t, 1, f.Len())
+}
+
+func TestTransferCargo_LargeAmounts(t *testing.T) {
+	f := startOrders(t)
+	require.NoError(t, f.TransferCargo(freighter, atHome, orders.Cargo{Ironium: 40000, Colonists: -3}))
+	x, err := f.Bytes()
+	require.NoError(t, err)
+	list, err := parser.FileData(x).BlockList()
+	require.NoError(t, err)
+	found := 0
+	for _, b := range list {
+		if b, ok := b.(blocks.ManualLargeLoadUnloadTaskBlock); ok {
+			found++
+			assert.Equal(t, []int{40000, 0, 0, -3, 0}, []int{b.Ironium, b.Boranium, b.Germanium, b.Colonists, b.Fuel})
+		}
+	}
+	assert.Equal(t, 1, found)
+}
+
+func TestEngine_Jettison(t *testing.T) {
+	g := newGame(t)
+	x := homeX + 60
+	g.playTurn(t, func(f *orders.File) {
+		require.NoError(t, f.TransferCargo(freighter, atHome, orders.Cargo{Colonists: 50, Ironium: 20}))
+		require.NoError(t, f.AddWaypoint(freighter, 1, orders.AtPoint(x, homeY), 8, orders.NoTask))
+	})
+	gs := g.playTurn(t, func(f *orders.File) {
+		require.NoError(t, f.Jettison(freighter, orders.Cargo{Ironium: 17}))
+		require.NoError(t, f.Jettison(freighter, orders.Cargo{Ironium: -2}))
+	})
+	after := getFleet(t, gs, freighter)
+	require.Equal(t, []int{x, homeY}, []int{after.X, after.Y})
+	assert.Equal(t, int64(5), after.GetCargo().Ironium)
+	assert.Equal(t, int64(5000), after.GetCargo().Population)
+}
+
+func TestEngine_TransferWithSalvage(t *testing.T) {
+	g := newGame(t)
+	x := homeX + 60
+	there := orders.AtPoint(x, homeY)
+	g.playTurn(t, func(f *orders.File) {
+		require.NoError(t, f.AddWaypoint(freighter, 1, there, 8, orders.NoTask))
+		require.NoError(t, f.AddWaypoint(destroyer, 1, there, 8, orders.NoTask))
+	})
+	gs := g.playTurn(t, func(f *orders.File) {
+		require.NoError(t, f.ChangeWaypoint(destroyer, 0, there, 0, orders.ScrapFleet))
+	})
+	require.Len(t, gs.Salvage(), 1, "the scrapped fleet leaves a salvage")
+	s := gs.Salvage()[0]
+	require.Equal(t, []int{x, homeY}, []int{s.X, s.Y})
+	require.Greater(t, s.Ironium, 5)
+	id := blocks.ObjectTypePacketSalvage<<13 | s.Owner<<9 | s.Number
+	after := g.playTurn(t, func(f *orders.File) {
+		require.NoError(t, f.TransferCargo(freighter, orders.AtObject(id, x, homeY), orders.Cargo{Ironium: 5}))
+	})
+	assert.Equal(t, int64(5), getFleet(t, after, freighter).GetCargo().Ironium)
 }

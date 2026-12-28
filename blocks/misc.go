@@ -1271,23 +1271,3 @@ func (ahrb *AiHFileRecordBlock) Encode() []byte {
 	}
 	return ahrb.Data
 }
-
-// ManualLargeLoadUnloadTaskBlock represents large load/unload task (Type 25)
-// Structure not fully documented - preserves raw data for analysis
-type ManualLargeLoadUnloadTaskBlock struct {
-	GenericBlock
-}
-
-// NewManualLargeLoadUnloadTaskBlock creates a ManualLargeLoadUnloadTaskBlock from a GenericBlock
-func NewManualLargeLoadUnloadTaskBlock(b GenericBlock) *ManualLargeLoadUnloadTaskBlock {
-	return &ManualLargeLoadUnloadTaskBlock{GenericBlock: b}
-}
-
-// Encode returns the raw block data bytes (without the 2-byte block header).
-func (b *ManualLargeLoadUnloadTaskBlock) Encode() []byte {
-	// Preserve raw data since structure is not fully documented
-	if b.Decrypted != nil {
-		return b.Decrypted
-	}
-	return b.Data
-}

@@ -7,7 +7,11 @@ import (
 	"github.com/neper-stars/houston/blocks"
 )
 
-const maxTransfer = 0x7FFF
+const (
+	maxTransfer       = 0x7FFFFFFF
+	maxSmallTransfer  = 0x7F
+	maxMediumTransfer = 0x7FFF
+)
 
 // Cargo is an amount of each type of cargo, in kT (mg for the fuel). One kT of
 // colonists is 100 people.
@@ -16,8 +20,9 @@ type Cargo struct {
 }
 
 // TransferCargo moves cargo right now, before the fleets move, between a fleet
-// and a planet or another fleet at the same place. Positive amounts are loaded
-// into the fleet, negative ones are given to the target.
+// and a planet, another fleet, a mineral packet or a salvage at the same place.
+// Positive amounts are loaded into the fleet, negative ones are given to the
+// target. Packets and salvages only have minerals.
 func (f *File) TransferCargo(fleet int, with Target, cargo Cargo) error {
 	c := blocks.CargoTransfer{
 		FleetNumber:  fleetID(f.Player(), fleet),
@@ -31,11 +36,30 @@ func (f *File) TransferCargo(fleet int, with Target, cargo Cargo) error {
 	case blocks.WaypointTargetFleet:
 		err = errors.Join(err, inRange("target fleet", with.id, 0, maxFleetNumber), inRange("target owner", with.owner, 0, 15))
 		c.TargetNumber = fleetID(with.owner, with.id)
+	case blocks.WaypointTargetWormhole:
+		err = errors.Join(err, inRange("object", with.id, 0, maxObjectID))
+		if cargo.Colonists != 0 || cargo.Fuel != 0 {
+			err = errors.Join(err, fmt.Errorf("%w: something else than minerals transferred with an object", ErrInvalidOrder))
+		}
 	default:
-		err = errors.Join(err, fmt.Errorf("%w: cargo transfer without planet or fleet", ErrInvalidOrder))
+		err = errors.Join(err, fmt.Errorf("%w: cargo transfer with nothing", ErrInvalidOrder))
 	}
 
 	return f.transfer(c, cargo, err)
+}
+
+// Jettison throws cargo of a fleet away right now. It is lost, but negative
+// amounts take back what fleets threw away at the same place this year. The host
+// does not check that there was so much, so the caller has to.
+func (f *File) Jettison(fleet int, cargo Cargo) error {
+	err := f.checkFleet(fleet)
+	c := blocks.CargoTransfer{
+		FleetNumber:  fleetID(f.Player(), fleet),
+		TargetNumber: blocks.CargoTransferToSpace,
+		TaskByte:     blocks.CargoTransferTaskByte(blocks.WaypointTargetDeepSpace),
+	}
+	lost := Cargo{Ironium: -cargo.Ironium, Boranium: -cargo.Boranium, Germanium: -cargo.Germanium, Colonists: -cargo.Colonists, Fuel: -cargo.Fuel}
+	return f.transfer(c, lost, err)
 }
 
 // GiveMinerals gives minerals of a planet right now to a fleet of another
@@ -59,15 +83,13 @@ func (f *File) GiveMinerals(planet int, to Target, ironium, boranium, germanium 
 // transfer adds the amounts, in the smallest block that can have them.
 func (f *File) transfer(c blocks.CargoTransfer, cargo Cargo, err error) error {
 	c.Ironium, c.Boranium, c.Germanium, c.Colonists, c.Fuel = cargo.Ironium, cargo.Boranium, cargo.Germanium, cargo.Colonists, cargo.Fuel
-	small := true
+	largest := 0
 	for i, amount := range []int{cargo.Ironium, cargo.Boranium, cargo.Germanium, cargo.Colonists, cargo.Fuel} {
 		err = errors.Join(err, inRange("cargo amount", amount, -maxTransfer, maxTransfer))
 		if amount != 0 {
 			c.CargoMask |= 1 << i
 		}
-		if amount < -0x7F || amount > 0x7F {
-			small = false
-		}
+		largest = max(largest, amount, -amount)
 	}
 	if c.CargoMask == 0 {
 		err = errors.Join(err, fmt.Errorf("%w: empty cargo transfer", ErrInvalidOrder))
@@ -76,13 +98,17 @@ func (f *File) transfer(c blocks.CargoTransfer, cargo Cargo, err error) error {
 		return err
 	}
 
-	if small {
+	switch {
+	case largest <= maxSmallTransfer:
 		b := blocks.ManualSmallLoadUnloadTaskBlock{CargoTransfer: c}
 		f.add(blocks.ManualSmallLoadUnloadTaskBlockType, b.Encode())
-		return nil
+	case largest <= maxMediumTransfer:
+		b := blocks.ManualMediumLoadUnloadTaskBlock{CargoTransfer: c}
+		f.add(blocks.ManualMediumLoadUnloadTaskBlockType, b.Encode())
+	default:
+		b := blocks.ManualLargeLoadUnloadTaskBlock{CargoTransfer: c}
+		f.add(blocks.ManualLargeLoadUnloadTaskBlockType, b.Encode())
 	}
-	b := blocks.ManualMediumLoadUnloadTaskBlock{CargoTransfer: c}
-	f.add(blocks.ManualMediumLoadUnloadTaskBlockType, b.Encode())
 	return nil
 }
 

@@ -5,23 +5,23 @@ import (
 )
 
 // CargoTransfer is the content of the blocks that move cargo between a fleet
-// and a planet or another fleet as soon as they are read (Types 1 and 2).
+// and something else at the same place as soon as they are read (Types 1, 2 and 25).
 //
 // Format:
 //
 //	Bytes 0-1: Fleet ID, or the ID of the planet that gives to a fleet of another player
-//	Bytes 2-3: Target ID (planet or fleet)
+//	Bytes 2-3: Target ID (planet, fleet or object), CargoTransferToSpace for what is thrown away
 //	Byte 4:    Object types: target in bits 4-7, first one in bits 0-3
-//	           (1=planet, 2=fleet, same values as the waypoint targets)
+//	           (1=planet, 2=fleet, 4=space, 8=packet or salvage, same values as the waypoint targets)
 //	Byte 5:    Bitmask of the cargo types that follow
 //	           (bit 0=Ironium, 1=Boranium, 2=Germanium, 3=Colonists, 4=Fuel)
 //	Bytes 6+:  One signed amount for each bit set in the mask
 //
-// Amounts are 1 byte long in Type 1 and 2 bytes long in Type 2. They are
+// Amounts are 1 byte long in Type 1, 2 in Type 2 and 4 in Type 25. They are
 // positive when the fleet receives the cargo, negative when it gives it.
 type CargoTransfer struct {
 	FleetNumber  int // Fleet performing the transfer (fleet ID, 0-indexed)
-	TargetNumber int // Target planet or fleet ID (0-indexed)
+	TargetNumber int // Target planet, fleet or object ID (0-indexed)
 	TaskByte     int // Object types of the target and of the fleet
 	CargoMask    int // Bitmask of cargo types present
 
@@ -33,8 +33,11 @@ type CargoTransfer struct {
 	Fuel      int
 }
 
+// CargoTransferToSpace is the TargetNumber when a fleet throws its cargo away.
+const CargoTransferToSpace = 0xFFFF
+
 // CargoTransferTaskByte returns the TaskByte of a transfer between a fleet and
-// a target of type WaypointTargetPlanet or WaypointTargetFleet.
+// a target of one of the types of the waypoint targets.
 func CargoTransferTaskByte(targetType int) int {
 	return targetType<<4 | WaypointTargetFleet
 }
@@ -57,10 +60,13 @@ func (c *CargoTransfer) decode(data []byte, amountSize int) {
 		if c.CargoMask&(1<<i) == 0 || offset+amountSize > len(data) {
 			continue
 		}
-		if amountSize == 1 {
+		switch amountSize {
+		case 1:
 			*amount = int(int8(data[offset]))
-		} else {
+		case 2:
 			*amount = int(int16(encoding.Read16(data, offset))) //nolint:gosec // signed value
+		default:
+			*amount = int(int32(encoding.Read32(data, offset))) //nolint:gosec // signed value
 		}
 		offset += amountSize
 	}
@@ -76,9 +82,8 @@ func (c *CargoTransfer) encode(amountSize int) []byte {
 		if c.CargoMask&(1<<i) == 0 {
 			continue
 		}
-		data = append(data, byte(*amount))
-		if amountSize == 2 {
-			data = append(data, byte(*amount>>8))
+		for i := range amountSize {
+			data = append(data, byte(*amount>>(8*i)))
 		}
 	}
 	return data
@@ -90,7 +95,7 @@ func (c *CargoTransfer) SourceType() int {
 	return c.TaskByte & 0xF
 }
 
-// TargetType returns WaypointTargetPlanet or WaypointTargetFleet.
+// TargetType returns one of the types of the waypoint targets.
 func (c *CargoTransfer) TargetType() int {
 	return c.TaskByte >> 4
 }
@@ -167,4 +172,23 @@ func NewManualMediumLoadUnloadTaskBlock(b GenericBlock) *ManualMediumLoadUnloadT
 // Encode returns the raw block data bytes (without the 2-byte block header).
 func (b *ManualMediumLoadUnloadTaskBlock) Encode() []byte {
 	return b.encode(2)
+}
+
+// ManualLargeLoadUnloadTaskBlock represents large load/unload task (Type 25)
+// Used for cargo transfers with an amount over 32767.
+type ManualLargeLoadUnloadTaskBlock struct {
+	GenericBlock
+	CargoTransfer
+}
+
+// NewManualLargeLoadUnloadTaskBlock creates a ManualLargeLoadUnloadTaskBlock from a GenericBlock
+func NewManualLargeLoadUnloadTaskBlock(b GenericBlock) *ManualLargeLoadUnloadTaskBlock {
+	block := &ManualLargeLoadUnloadTaskBlock{GenericBlock: b}
+	block.decode(b.Decrypted, 4)
+	return block
+}
+
+// Encode returns the raw block data bytes (without the 2-byte block header).
+func (b *ManualLargeLoadUnloadTaskBlock) Encode() []byte {
+	return b.encode(4)
 }
