@@ -836,6 +836,22 @@ func TestObjectBlockFlight(t *testing.T) {
 	}
 }
 
+func TestObjectBlock_DetonateOrder(t *testing.T) {
+	for _, detonating := range []bool{true, false} {
+		data := []byte{0x05, 0x06, 0, 0} // minefield 5 of player 3
+		if detonating {
+			data[2] = 1
+		}
+		ob := NewObjectBlock(GenericBlock{Type: ObjectBlockType, Size: BlockSize(len(data)), Data: data, Decrypted: data})
+		assert.True(t, ob.IsDetonateOrder)
+		assert.Equal(t, 5, ob.Number)
+		assert.Equal(t, 3, ob.Owner)
+		assert.Equal(t, ObjectTypeMinefield, ob.ObjectType)
+		assert.Equal(t, detonating, ob.Detonating)
+		assert.Equal(t, data, ob.Encode())
+	}
+}
+
 // TestFleetSplitBlock tests FleetSplitBlock parsing and encoding
 func TestFleetSplitBlock(t *testing.T) {
 	// Create a synthetic split block for fleet 123

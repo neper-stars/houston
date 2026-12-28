@@ -54,6 +54,10 @@ type ObjectBlock struct {
 	IsCountObject bool // True if this is a count object (2 bytes)
 	Count         int  // Count value (for count objects only)
 
+	// IsDetonateOrder is true for the 4 bytes of an order file that say whether a minefield detonates (RTLOGTHING). Only
+	// Number, Owner, ObjectType and Detonating are known then.
+	IsDetonateOrder bool
+
 	// Map object fields (when not count object)
 	Number     int // Object number (9 bits)
 	Owner      int // Owner player (5 bits)
@@ -123,18 +127,19 @@ func (ob *ObjectBlock) decode() {
 		return
 	}
 
+	if len(data) == 4 {
+		ob.IsDetonateOrder = true
+		ob.decodeID(data)
+		ob.Detonating = encoding.Read16(data, 2) != 0
+		return
+	}
+
 	if len(data) < 6 {
 		return
 	}
 
 	// Map object - parse common fields from first 16-bit word
-	// Bits 0-8: object number (9 bits)
-	// Bits 9-12: owner (4 bits)
-	// Bits 13-15: object type (3 bits)
-	objectId := encoding.Read16(data, 0)
-	ob.Number = int(objectId & 0x01FF)
-	ob.Owner = int((objectId >> 9) & 0x0F)
-	ob.ObjectType = int(objectId >> 13)
+	ob.decodeID(data)
 
 	ob.X = int(encoding.Read16(data, 2))
 	ob.Y = int(encoding.Read16(data, 4))
@@ -150,6 +155,16 @@ func (ob *ObjectBlock) decode() {
 	case ObjectTypeMysteryTrader:
 		ob.decodeMysteryTrader(data)
 	}
+}
+
+func (ob *ObjectBlock) decodeID(data []byte) {
+	// Bits 0-8: object number (9 bits)
+	// Bits 9-12: owner (4 bits)
+	// Bits 13-15: object type (3 bits)
+	objectId := encoding.Read16(data, 0)
+	ob.Number = int(objectId & 0x01FF)
+	ob.Owner = int((objectId >> 9) & 0x0F)
+	ob.ObjectType = int(objectId >> 13)
 }
 
 func (ob *ObjectBlock) decodeMinefield(data []byte) {
@@ -285,6 +300,15 @@ func (ob *ObjectBlock) Encode() []byte {
 	if ob.IsCountObject {
 		data := make([]byte, 2)
 		encoding.Write16(data, 0, uint16(ob.Count))
+		return data
+	}
+
+	if ob.IsDetonateOrder {
+		data := make([]byte, 4)
+		encoding.Write16(data, 0, uint16(ob.Number&0x01FF)|uint16((ob.Owner&0x0F)<<9)|uint16(ob.ObjectType<<13))
+		if ob.Detonating {
+			encoding.Write16(data, 2, 1)
+		}
 		return data
 	}
 

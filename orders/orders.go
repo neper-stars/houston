@@ -77,6 +77,8 @@ type File struct {
 
 	battlePlans int // number of battle plans, including those created here
 
+	minefields map[int]int // the types of those of the player, by number
+
 	repairedHost bool
 }
 
@@ -118,6 +120,7 @@ func (f *File) ForRepairedHost() { f.repairedHost = true }
 // readPlayer keeps what limits the designs and battle plans of the player.
 func (f *File) readPlayer(turn []blocks.Block) {
 	f.designs = make(map[designKey]bool)
+	f.minefields = make(map[int]int)
 	owners := store.FindDesignOwners(turn)
 	for i, b := range turn {
 		switch o := b.(type) {
@@ -133,6 +136,10 @@ func (f *File) readPlayer(turn []blocks.Block) {
 		case blocks.BattlePlanBlock:
 			if o.OwnerPlayerId == f.Player() {
 				f.battlePlans = max(f.battlePlans, o.PlanId+1)
+			}
+		case blocks.ObjectBlock:
+			if !o.IsCountObject && o.ObjectType == blocks.ObjectTypeMinefield && o.Owner == f.Player() {
+				f.minefields[o.Number] = o.MinefieldType
 			}
 		}
 	}

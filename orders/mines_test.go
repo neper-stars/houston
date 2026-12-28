@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/orders"
 	"github.com/neper-stars/houston/store"
 )
@@ -50,6 +51,51 @@ func mines(t *testing.T, gs *store.GameStore) (total int64) {
 		total += m.MineCount
 	}
 	return total
+}
+
+// TestEngine_DetonateMinefield checks the decay: 25% more, and the same the next year without any
+// other order.
+func TestEngine_DetonateMinefield(t *testing.T) {
+	const minelayer = 6
+	g := newGame(t)
+	for _, file := range []string{"game.hst", "game.xy", "game.m1", "game.m2"} {
+		content, err := os.ReadFile(filepath.Join("../testdata/scenario-engine-minelayer", file))
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(g.dir, file), content, 0o600))
+	}
+	g.playTurn(t, func(f *orders.File) {
+		require.NoError(t, f.ChangeWaypoint(minelayer, 0, atHome, 0, orders.LayMines(3)))
+	})
+	detonate := func(number int, detonate bool) func(f *orders.File) {
+		return func(f *orders.File) {
+			require.ErrorIs(t, f.DetonateMinefield(number, detonate), orders.ErrInvalidOrder, "another race")
+			f.AsRace(blocks.PRTSpaceDemolition)
+			require.NoError(t, f.DetonateMinefield(number, detonate))
+			require.ErrorIs(t, f.DetonateMinefield(number+1, detonate), orders.ErrInvalidOrder, "no such field")
+		}
+	}
+	gs := g.playTurn(t, func(*orders.File) {})
+	require.Len(t, gs.Minefields(), 1)
+	field := gs.Minefields()[0]
+	assert.Equal(t, int64(90), field.MineCount)
+	assert.False(t, field.Detonating)
+
+	// It loses 31% (4 for the planet, 2 and 25), but never less than 31 mines. The explosion destroys the fleet that lays
+	// the mines.
+	assert.True(t, hasFleet(gs, minelayer))
+	gs = g.playTurn(t, detonate(field.Number, true))
+	assert.False(t, hasFleet(gs, minelayer))
+	assert.Equal(t, int64(90-31), mines(t, gs))
+	assert.True(t, gs.Minefields()[0].Detonating)
+	gs = g.playTurn(t, func(*orders.File) {})
+	assert.Equal(t, int64(59-31), mines(t, gs))
+	gs = g.playTurn(t, detonate(field.Number, false))
+	assert.Equal(t, int64(28-10), mines(t, gs))
+}
+
+func hasFleet(gs *store.GameStore, number int) bool {
+	_, ok := gs.Fleet(0, number)
+	return ok
 }
 
 func TestLayMines_Invalid(t *testing.T) {

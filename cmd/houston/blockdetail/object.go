@@ -90,6 +90,17 @@ func FormatObject(block blocks.Block, index int) string {
 		return BuildOutput(header, hexSection, fieldsSection)
 	}
 
+	if ob.IsDetonateOrder {
+		fields = append(fields, FormatFieldRaw(0x00, 0x01, "ObjectId",
+			fmt.Sprintf("0x%02X%02X", d[1], d[0]),
+			fmt.Sprintf("Minefield %d of Player %d", ob.Number, ob.Owner+1)))
+		fields = append(fields, FormatFieldRaw(0x02, 0x03, "Detonating",
+			fmt.Sprintf("0x%02X%02X", d[3], d[2]),
+			fmt.Sprintf("%t", ob.Detonating)))
+		fieldsSection := FormatFieldsSection(fields, width)
+		return BuildOutput(header, hexSection, fieldsSection)
+	}
+
 	if len(d) < 6 {
 		fields = append(fields, "(block too short)")
 		fieldsSection := FormatFieldsSection(fields, width)

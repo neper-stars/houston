@@ -1,0 +1,3 @@
+kind: Added
+body: 'orders: a Space Demolition race detonates its standard minefields (`DetonateMinefield`); the block of this order is decoded'
+time: 2026-12-29T00:30:00.000000001+01:00
