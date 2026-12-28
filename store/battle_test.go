@@ -1,12 +1,14 @@
 package store
 
 import (
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/neper-stars/houston/blocks"
+	"github.com/neper-stars/houston/parser"
 )
 
 func TestArmorRemainingHP(t *testing.T) {
@@ -179,4 +181,35 @@ func TestBattleRecordCombatEvents(t *testing.T) {
 	assert.Equal(t, 1, event.TargetID, "target should be stack 1")
 	assert.Equal(t, 10, event.ShieldDamage, "shield damage should be 10")
 	assert.Greater(t, event.ArmorDamage, 0, "armor damage should be calculated")
+}
+
+// A starbase has its own designs, after those of the ships.
+func TestStarbaseOfBattle(t *testing.T) {
+	gs := New()
+	for _, name := range []string{"game.xy", "game.m6"} {
+		data, err := os.ReadFile("../testdata/scenario-battle-continuation/" + name)
+		require.NoError(t, err)
+		require.NoError(t, gs.AddFile(name, data))
+	}
+	data, err := os.ReadFile("../testdata/scenario-battle-continuation/game.m6")
+	require.NoError(t, err)
+	list, err := parser.FileData(data).BlockList()
+	require.NoError(t, err)
+	bases := 0
+	for _, block := range list {
+		battle, ok := block.(blocks.BattleBlock)
+		if !ok {
+			continue
+		}
+		record := NewBattleRecord(&battle)
+		record.ResolveDesigns(gs)
+		for _, stack := range record.Stacks {
+			require.NotNil(t, stack.Design)
+			assert.Equal(t, stack.IsStarbase, stack.Design.IsStarbase)
+			if stack.IsStarbase {
+				bases++
+			}
+		}
+	}
+	assert.Equal(t, 1, bases)
 }

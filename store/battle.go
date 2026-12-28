@@ -51,12 +51,19 @@ func NewBattleRecord(bb *blocks.BattleBlock) *BattleRecord {
 	return br
 }
 
-// ResolveDesigns looks up ship designs from the GameStore and calculates
+// firstStarbaseDesign is the DesignID of the first starbase design of a player in a battle, after those of the ships.
+const firstStarbaseDesign = 16
+
+// ResolveDesigns looks up the designs of ships and starbases from the GameStore and calculates
 // base armor values. This enables armor damage calculations.
 func (br *BattleRecord) ResolveDesigns(gs *GameStore) {
 	for _, stack := range br.Stacks {
 		// Look up design by owner and design ID
-		if design, ok := gs.Design(stack.OwnerPlayerID, stack.DesignID); ok {
+		design, ok := gs.Design(stack.OwnerPlayerID, stack.DesignID)
+		if stack.IsStarbase {
+			design, ok = gs.StarbaseDesign(stack.OwnerPlayerID, stack.DesignID-firstStarbaseDesign)
+		}
+		if ok {
 			stack.Design = design
 			stack.BaseArmor = design.GetTotalArmorValue()
 		}
