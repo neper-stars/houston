@@ -303,8 +303,9 @@ func (bpb *BattlePlanBlock) AttackWhoName() string {
 //	+0x11: uint16 dpShield   - Shield hitpoints
 //	+0x13: uint16 csh        - Ship count
 //	+0x15: uint16 dv         - Armor damage value
-//	+0x17: uint16 mdTarget   - Target mode bitfield
-//	+0x19-0x1c: additional fields
+//	+0x17: uint16            - mdTarget1:4, mdTarget2:4, mdTactic:4, mdTarget0:4
+//	+0x19: uint16            - dxyLim:4, dxyMax:4, spd:4, cTarget:4
+//	+0x1b: uint16            - fActive:1, fDetector:1, fTorp:1, fRegen:1, fMoved:1, dzDis:5, dwt:4, dMovesLeft:2
 type BattleStack struct {
 	// Identification
 	FleetOrPlanetID int  // ID of fleet or planet (offset 0x00)
@@ -333,6 +334,16 @@ type BattleStack struct {
 	ShieldHP    int // Shield hitpoints (offset 0x11)
 	ShipCount   int // Number of ships in stack (offset 0x13)
 	DamageState DV  // Damage state at battle start (offset 0x15, DV struct)
+
+	// Battle plan
+	PrimaryTarget   int // One of the Target constants (offset 0x17)
+	SecondaryTarget int // One of the Target constants (offset 0x17)
+	Tactic          int // One of the Tactic constants (offset 0x18)
+
+	// Movement
+	Movement       int  // Squares per round, in quarters: 5 is 1¼. 0 for a starbase (offset 0x1a)
+	SquaresToLeave int  // How many squares it still has to fly to disengage (offset 0x1b)
+	RegensShields  bool // True when its shields come back each round (offset 0x1b)
 }
 
 // BattleActionType represents the type of battle action
@@ -357,6 +368,8 @@ type BattleRecordEvent struct {
 	GridX      int              // Battle grid X position (0-9), -1 when the stack leaves
 	GridY      int              // Battle grid Y position (0-9), -1 when the stack leaves
 	Damage     int              // Damage amount for damage events
+	// SquaresToLeave is how many squares the acting stack still has to fly to disengage, 0 if it does not
+	SquaresToLeave int
 }
 
 // String returns a human-readable description of the event
@@ -417,6 +430,8 @@ type BattlePhase struct {
 	TargetID int  // Target stack ID if fired (-1 if no target)
 	Killed   int  // Ships destroyed this phase
 	Damage   int  // Damage dealt to shields this phase (the file does not tell the one to armor)
+	// SquaresToLeave is how many squares the stack still has to fly to disengage, 0 if it does not
+	SquaresToLeave int
 }
 
 // String returns a human-readable description of the phase
@@ -484,6 +499,7 @@ type BattleBlock struct {
 const (
 	battleHeaderSize = 14 // BTLDATA header is 14 bytes, not 18
 	battleStackSize  = 29 // TOK structure is 0x1d = 29 bytes
+	slowestMovement  = 2  // quarters of a square for the speed 0 (rgszSpeed)
 )
 
 // NewBattleBlock creates a BattleBlock from a GenericBlock
@@ -569,7 +585,7 @@ func (bb *BattleBlock) decodeActionRecords(data []byte) {
 		bitfield := encoding.Read16(data, offset+4)
 
 		iRound := int(bitfield & 0x0F)
-		// Bits 4-7 (dzDis): squares that a stack still has to fly before it leaves the battle
+		dzDis := int(bitfield >> 4 & 0x0F)
 		itokAttack := int((bitfield >> 8) & 0xFF)
 
 		// Calculate record size
@@ -589,8 +605,9 @@ func (bb *BattleBlock) decodeActionRecords(data []byte) {
 
 		// Add a move/fire event based on the record
 		event := BattleRecordEvent{
-			Round:   iRound,
-			StackID: itok,
+			Round:          iRound,
+			StackID:        itok,
+			SquaresToLeave: dzDis,
 		}
 
 		// Decode grid position from brcDest
@@ -719,6 +736,16 @@ func (bb *BattleBlock) decodeStack(stack []byte) BattleStack {
 	bs.ShipCount = int(encoding.Read16(stack, 19))      // +0x13: uint16 csh
 	bs.DamageState = DV(encoding.Read16(stack, 21))     // +0x15: DV (damage state)
 
+	bs.PrimaryTarget = int(stack[23] & 0x0F)   // +0x17: mdTarget1
+	bs.SecondaryTarget = int(stack[23] >> 4)   // +0x17: mdTarget2
+	bs.Tactic = int(stack[24] & 0x0F)          // +0x18: mdTactic
+	flags := encoding.Read16(stack, 27)        // +0x1b
+	bs.RegensShields = flags&0x08 != 0         // fRegen
+	bs.SquaresToLeave = int(flags >> 5 & 0x1F) // dzDis
+	if !bs.IsStarbase {
+		bs.Movement = int(stack[26]&0x0F) + slowestMovement // +0x1a: spd
+	}
+
 	return bs
 }
 
@@ -820,6 +847,8 @@ func (bb *BattleBlock) Phases() []BattlePhase {
 			Left:     event.ActionType == ActionLeave,
 			Fired:    event.ActionType == ActionFire,
 			TargetID: -1,
+
+			SquaresToLeave: event.SquaresToLeave,
 		}
 		if phase.Fired {
 			phase.TargetID = event.TargetID

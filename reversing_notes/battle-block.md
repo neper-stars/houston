@@ -58,8 +58,10 @@ typedef struct _tok {
     uint16_t dpShield;    // +0x11: Shield hitpoints
     uint16_t csh;         // +0x13: Ship count
     DV       dv;          // +0x15: Armor damage value (2 bytes)
-    uint16_t mdTarget;    // +0x17: Target mode bitfield
-    // +0x19-0x1c: Additional fields (5 bytes)
+    uint16_t mdTarget1 : 4, mdTarget2 : 4, mdTactic : 4, mdTarget0 : 4;  // +0x17
+    uint16_t dxyLim : 4, dxyMax : 4, spd : 4, cTarget : 4;               // +0x19
+    uint16_t fActive : 1, fDetector : 1, fTorp : 1, fRegen : 1,          // +0x1b
+             fMoved : 1, dzDis : 5, dwt : 4, dMovesLeft : 2;
 } TOK;  // Total: 29 bytes (0x1d)
 ```
 
@@ -83,8 +85,9 @@ typedef struct _tok {
 | 0x11   | 2    | dpShield   | Shield HP                             |
 | 0x13   | 2    | csh        | Ship count in stack                   |
 | 0x15   | 2    | dv         | **VERIFIED** Damage state (DV struct) |
-| 0x17   | 2    | mdTarget   | Target mode bits                      |
-| 0x19   | 5    | -          | Additional fields                     |
+| 0x17   | 2    | bits 0-3 `mdTarget1`, 4-7 `mdTarget2`, 8-11 `mdTactic`, 12-15 `mdTarget0` | **VERIFIED** Primary and secondary targets, tactic, and what the stack is as a target |
+| 0x19   | 2    | bits 8-11 `spd` | **VERIFIED** Movement: `spd + 2` quarters of a square per round |
+| 0x1b   | 2    | bit 3 `fRegen`, bits 5-9 `dzDis` | Regenerating Shields, squares still to fly to disengage (7 at first) |
 
 ## BTLREC Action Records (VARIABLE SIZE!)
 
