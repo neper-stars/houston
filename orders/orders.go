@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"slices"
 
 	"github.com/neper-stars/houston/blocks"
 	"github.com/neper-stars/houston/data"
@@ -68,6 +69,7 @@ type File struct {
 	header       blocks.FileHeader
 	registration Registration
 	orders       []encodedBlock
+	messages     []encodedBlock // the game wants them after the orders, and does not count them in their size
 
 	tech    data.TechRequirements
 	race    data.RaceTraits
@@ -142,8 +144,8 @@ func (f *File) Player() int { return f.header.PlayerIndex() }
 // Turn returns the turn number the orders are for (0 = year 2400).
 func (f *File) Turn() int { return int(f.header.Turn) }
 
-// Len returns the number of order blocks added so far.
-func (f *File) Len() int { return len(f.orders) }
+// Len returns the number of order blocks added so far, with the messages.
+func (f *File) Len() int { return len(f.orders) + len(f.messages) }
 
 func (f *File) add(typeID blocks.BlockTypeID, data []byte) {
 	f.orders = append(f.orders, encodedBlock{typeID, data})
@@ -174,7 +176,7 @@ func (f *File) Bytes() ([]byte, error) {
 
 	out := w.WriteHeader(h)
 	out = append(out, w.WriteEncryptedBlock(blocks.FileHashBlockType, hash.Encode())...)
-	for _, o := range f.orders {
+	for _, o := range slices.Concat(f.orders, f.messages) {
 		out = append(out, w.WriteEncryptedBlock(o.typeID, o.data)...)
 	}
 	return append(out, w.WriteFooter(false, 0)...), nil

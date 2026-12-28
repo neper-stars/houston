@@ -115,7 +115,11 @@ func TestFile_SameAsClient(t *testing.T) {
 			got := written(t, f)
 			require.Len(t, got, 1, path)
 			assert.Equal(t, b.BlockTypeID(), got[0].BlockTypeID(), path)
-			assert.Equal(t, b.DecryptedData(), got[0].DecryptedData(), "%s type %d", path, b.BlockTypeID())
+			want := b.DecryptedData()
+			if b.BlockTypeID() == blocks.MessageBlockType {
+				want = append(make([]byte, 4), want[4:]...) // an address in the memory of the client
+			}
+			assert.EqualValues(t, want, got[0].DecryptedData(), "%s type %d", path, b.BlockTypeID())
 			compared[b.BlockTypeID()]++
 		}
 		return nil
@@ -140,6 +144,8 @@ func giveAgain(f *orders.File, b blocks.Block) (bool, error) {
 		})
 	case blocks.PlayersRelationChangeBlock:
 		return true, f.Relations(o.Relations)
+	case blocks.MessageBlock:
+		return true, f.SendMessage(o.ReceiverId-1, o.InReplyTo, o.Message)
 	case blocks.SetFleetBattlePlanBlock:
 		return true, f.UseBattlePlan(o.FleetNumber, o.BattlePlanIndex)
 	case blocks.WaypointAddBlock:
