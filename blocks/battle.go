@@ -382,7 +382,7 @@ func (e BattleRecordEvent) String() string {
 //	+0x00: uint8  itok      - Target stack index
 //	+0x01: uint8  grfWeapon - Weapon type flags
 //	+0x02: uint16 cshKill   - Ships destroyed (verified against VCR)
-//	+0x04: uint16 dpShield  - Shield damage dealt (verified against VCR)
+//	+0x04: uint16 dpShield  - Shield damage dealt (verified against VCR), scaled from 8192 (WPackLong)
 //	+0x06: DV     dv        - Target's damage STATE after attack (not damage dealt!)
 //
 // Note: The armor damage displayed in the VCR is calculated from weapon stats,
@@ -621,7 +621,7 @@ func (bb *BattleBlock) decodeActionRecords(data []byte) {
 				killItok := int(data[killOffset])
 				grfWeapon := int(data[killOffset+1])
 				cshKill := int(encoding.Read16(data, killOffset+2))
-				dpShield := int(encoding.Read16(data, killOffset+4))
+				dpShield := unpackLong(encoding.Read16(data, killOffset+4))
 				targetDV := DV(encoding.Read16(data, killOffset+6))
 
 				// Track all damage records (not just kills)

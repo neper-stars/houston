@@ -52,23 +52,24 @@ const (
 	ScoreHistory        = 0x8000 // Bit 15
 )
 
-// Parts of a number of ships in a PlayerScoresBlock: each step of the scale multiplies the count by 4.
+// Parts of a large number in 16 bits: the ships of a PlayerScoresBlock, and the shield damage of a KillRecord. Each step
+// of the scale multiplies the count by 4.
 const (
-	scoreShipsMask       = 0x1FFF // Bits 0-12: count
-	scoreShipsScaleShift = 13     // Bits 13-15: scale
+	packedLongMask       = 0x1FFF // Bits 0-12: count
+	packedLongScaleShift = 13     // Bits 13-15: scale
 )
 
-func unpackShips(packed uint16) int {
-	return int(packed&scoreShipsMask) << (packed >> scoreShipsScaleShift * 2)
+func unpackLong(packed uint16) int {
+	return int(packed&packedLongMask) << (packed >> packedLongScaleShift * 2)
 }
 
-// packShips loses the last digits of the large numbers, as the original (WPackLong).
-func packShips(count int) uint16 {
+// packLong loses the last digits of the large numbers, as the original (WPackLong).
+func packLong(count int) uint16 {
 	scale := 0
-	for ; count > scoreShipsMask; scale++ {
+	for ; count > packedLongMask; scale++ {
 		count >>= 2
 	}
-	return uint16(scale<<scoreShipsScaleShift | count)
+	return uint16(scale<<packedLongScaleShift | count)
 }
 
 // NewPlayerScoresBlock creates a PlayerScoresBlock from a GenericBlock
@@ -111,13 +112,13 @@ func (psb *PlayerScoresBlock) decode() {
 	psb.Starbases = int(encoding.Read16(raw, 14))
 
 	// Bytes 16-17: Unarmed ships
-	psb.UnarmedShips = unpackShips(encoding.Read16(raw, 16))
+	psb.UnarmedShips = unpackLong(encoding.Read16(raw, 16))
 
 	// Bytes 18-19: Escort ships
-	psb.EscortShips = unpackShips(encoding.Read16(raw, 18))
+	psb.EscortShips = unpackLong(encoding.Read16(raw, 18))
 
 	// Bytes 20-21: Capital ships
-	psb.CapitalShips = unpackShips(encoding.Read16(raw, 20))
+	psb.CapitalShips = unpackLong(encoding.Read16(raw, 20))
 
 	// Bytes 22-23: Tech levels (sum)
 	psb.TechLevels = int(encoding.Read16(raw, 22))
@@ -143,9 +144,9 @@ func (psb *PlayerScoresBlock) Encode() []byte {
 	encoding.Write32(raw, 8, uint32(psb.Resources))
 	encoding.Write16(raw, 12, uint16(psb.Planets))
 	encoding.Write16(raw, 14, uint16(psb.Starbases))
-	encoding.Write16(raw, 16, packShips(psb.UnarmedShips))
-	encoding.Write16(raw, 18, packShips(psb.EscortShips))
-	encoding.Write16(raw, 20, packShips(psb.CapitalShips))
+	encoding.Write16(raw, 16, packLong(psb.UnarmedShips))
+	encoding.Write16(raw, 18, packLong(psb.EscortShips))
+	encoding.Write16(raw, 20, packLong(psb.CapitalShips))
 	encoding.Write16(raw, 22, uint16(psb.TechLevels))
 
 	return raw

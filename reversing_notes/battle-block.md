@@ -126,7 +126,7 @@ typedef struct _kill {
     uint8_t  itok;      // +0x00: Target stack index
     uint8_t  grfWeapon; // +0x01: Weapon type flags (0x01, 0x04, 0xC4 observed)
     uint16_t cshKill;   // +0x02: Number of ships killed
-    uint16_t dpShield;  // +0x04: Shield damage dealt
+    uint16_t dpShield;  // +0x04: Shield damage dealt: (v & 0x1FFF) << ((v >> 13) * 2), see WPackLong
     DV       dv;        // +0x06: Target's damage STATE after attack (DV struct)
 } KILL;  // Total: 8 bytes
 ```

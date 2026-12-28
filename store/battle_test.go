@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/neper-stars/houston/blocks"
 )
@@ -53,6 +54,21 @@ func TestArmorRemainingHP(t *testing.T) {
 			assert.InDelta(t, tt.wantArmor, got, 5, "armor remaining should be approximately %d", tt.wantArmor)
 		})
 	}
+}
+
+// From 8192 on, the file has the damage divided by a power of 4.
+func TestLargeShieldDamage(t *testing.T) {
+	data := make([]byte, 14+2*29+6+8)
+	data[3] = 2         // stacks
+	action := data[72:] // the first stack fires at the second one
+	action[2], action[5] = 1, 1
+	kill := action[6:]
+	kill[0], kill[1] = 1, 1
+	kill[4], kill[5] = 0x10, 0x20|0x0F // 0x0F10 * 4
+	bb := blocks.NewBattleBlock(blocks.GenericBlock{Decrypted: data})
+	require.Len(t, bb.Actions, 1)
+	require.Len(t, bb.Actions[0].Kills, 1)
+	assert.Equal(t, 0x0F10*4, bb.Actions[0].Kills[0].ShieldDamage)
 }
 
 func TestArmorDamageDealt(t *testing.T) {
